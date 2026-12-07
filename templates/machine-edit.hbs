@@ -57,6 +57,17 @@
       <div class="hsv-editor-group-grid">
         <div class="form-group holosuite-vending-checkbox">
           <label><input type="checkbox" name="machine.requireProximity" {{#if machine.access.requireProximity}}checked{{/if}} /> Require presence in a linked Region</label>
+          {{#if keycardTypes.length}}
+            <label>{{localize "HOLOSUITEVENDING.Keycard.AccessType"}}
+              <select name="machine.keycardTypeId">
+                <option value="">{{localize "HOLOSUITEVENDING.Keycard.Disabled"}}</option>
+                {{#each keycardTypes}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}
+              </select>
+            </label>
+            <label>{{localize "HOLOSUITEVENDING.Keycard.MinimumClearance"}}
+              <input type="number" name="machine.keycardMinimumClearance" min="0" max="10" step="1" value="{{machine.access.keycard.minimumClearance}}" />
+            </label>
+          {{/if}}
         </div>
         <div class="form-group stacked holosuite-vending-region-links">
           <label>Linked Regions</label>

@@ -23,6 +23,8 @@ A free HoloSuite module for Foundry VTT v12-v14. GMs can configure vending machi
 
 GMs create Regions with Foundry's Region tools and select them in each machine's editor. When a player's token enters a linked Region, the module prompts that player to open the machine. The player can then add products to a cart and confirm checkout. A connected GM validates actor ownership, Region access, stock, and currency before applying the purchase.
 
+With **HoloSuite Keycards** active, edit a machine and choose a **Required keycard type** and **Minimum clearance**. Players can browse the stock and present a card at checkout. The GM verifies the card against the machine's current rule before reserving stock or taking payment.
+
 The player window is presented as a physical vending machine: a fixed compartment matrix, product control terminal, telemetry header, dispense queue, and retrieval bay. Active Alien Market and Neon decorative SVGs live in `assets/vendor/`; see `assets/vendor/README.md` for replacement sizes. Runtime labels and controls intentionally remain HTML/CSS.
 
 ## Release history

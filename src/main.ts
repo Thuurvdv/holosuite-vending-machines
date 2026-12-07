@@ -10,6 +10,7 @@ interface HoloSuiteAppRegistration {
   id: string;
   title: string;
   icon: string;
+  brandingInApp?: boolean;
   premium?: boolean;
   playerVisible?: boolean;
   description?: string;
@@ -32,6 +33,7 @@ function registerWithHoloSuite(force = false): boolean {
   if (!api?.registerApp) return false;
 
   const registration: HoloSuiteAppRegistration = {
+    brandingInApp: true,
     id: MODULE_ID,
     title: "Vending Machines",
     icon: "fa-solid fa-store",

@@ -8,6 +8,7 @@ import {
   SETTINGS
 } from "./constants.js";
 import { getMachineDisplayImage, getMachineState, MACHINE_STATES, partitionInventory } from "./vending-domain.mjs";
+import { normalizeKeycardAccess } from "./keycard-access.js";
 
 const MAX_LEDGER_ENTRIES = 250;
 
@@ -74,7 +75,8 @@ function normalizeMachine(machine: any = {}) {
     status,
     regionIds: normalizeIds(machine.regionIds),
     access: {
-      requireProximity: asBoolean(machine.access?.requireProximity ?? machine.requireProximity, true)
+      requireProximity: asBoolean(machine.access?.requireProximity ?? machine.requireProximity, true),
+      keycard: normalizeKeycardAccess(machine.access?.keycard)
     },
     inventory: partitioned.active,
     overflowInventory: partitioned.overflow

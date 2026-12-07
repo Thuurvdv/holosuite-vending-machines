@@ -10,8 +10,13 @@ import {
 } from "./purchase-domain.mjs";
 import { findMachineRegionPresence, getCollectionEntry } from "./region-access.mjs";
 import { addSf2eCredits, getSf2eCurrencyProfile, removeSf2eCredits } from "./sf2e-currency.mjs";
+import { getKeycardApi, keycardRequirements, presentingActorId } from "./keycard-access.js";
+
+const KEYCARD_PURCHASE = "keycardPurchase";
+const validDocumentId = id => typeof id === "string" && /^[a-zA-Z0-9]{16}$/.test(id);
 
 const QUANTITY_PATHS = [
+  "system.quantity.value",
   "system.quantity",
   "system.qty",
   "system.amount",
@@ -29,6 +34,7 @@ const CURRENCY_ROOT_CANDIDATES = [
 ];
 
 const CURRENCY_MULTIPLIERS = DEFAULT_CURRENCY_MULTIPLIERS;
+const DRAGONBANE_COIN_MULTIPLIERS = { gc: 1, sc: 0.1, cc: 0.01 };
 
 const CURRENCY_LABELS = {
   cp: "CP",
@@ -86,10 +92,6 @@ function findActorCurrencyEntries(actor) {
   return [];
 }
 
-function actorCurrencyTotal(entries) {
-  return calculateCurrencyTotal(entries);
-}
-
 function currencyLabelForEntries(entries) {
   const keys = entries.map((entry) => String(entry.key).toLocaleLowerCase());
   if (keys.some((key) => Object.hasOwn(CURRENCY_MULTIPLIERS, key))) return "GP";
@@ -111,12 +113,18 @@ function resolveCurrencySource(actor) {
 
   const entries = findActorCurrencyEntries(actor);
   if ((mode === "auto" || mode === "actor") && entries.length) {
+    const dragonbaneCoins = game.system?.id === "dragonbane" && entries.length === 3
+      && entries.every(({ key, path }) => Object.hasOwn(DRAGONBANE_COIN_MULTIPLIERS, key) && path === `system.currency.${key}`);
+    const multipliers = dragonbaneCoins ? DRAGONBANE_COIN_MULTIPLIERS : CURRENCY_MULTIPLIERS;
     return {
       kind: "actor",
       actor,
       entries,
-      value: actorCurrencyTotal(entries),
-      label: MachineStore.getCreditTransformer() ? "Credits" : currencyLabelForEntries(entries)
+      multipliers,
+      dragonbaneCoins,
+      value: calculateCurrencyTotal(entries, multipliers),
+      label: MachineStore.getCreditTransformer() ? "Credits" : dragonbaneCoins
+        ? game.i18n.localize("DoD.currency.gold") : currencyLabelForEntries(entries)
     };
   }
   if (mode === "actor") return { kind: "invalid", actor, value: 0, label: MachineStore.getCurrencyName() };
@@ -192,7 +200,10 @@ async function deductCurrency(source, totalPrice) {
   }
   if (source.kind === "actor") {
     const previous = Object.fromEntries(source.entries.map((entry) => [entry.path, entry.amount]));
-    const { updates } = allocateCurrencyRemainder(source.entries, totalPrice);
+    const { updates } = allocateCurrencyRemainder(source.entries, totalPrice, source.multipliers);
+    if (source.dragonbaneCoins && Object.values(updates).some(amount => !Number.isSafeInteger(amount))) {
+      throw new Error(game.i18n.localize("HOLOSUITEVENDING.Notifications.DragonbaneCoinPrice"));
+    }
     await source.actor.update(updates);
     return { type: "actor", actor: source.actor, previous };
   }
@@ -318,6 +329,17 @@ export class PurchaseService {
   static resolvedReservationItems = new Map<string, Map<string, any>>();
 
   static registerSocket() {
+    Hooks.on("updateUser", (user, changes, _options, senderId) => {
+      if (!game.user.isGM || !this.isResponsibleGM() || senderId !== user.id || !user.active) return;
+      const request = changes.flags?.[MODULE_ID]?.[KEYCARD_PURCHASE];
+      if (typeof request !== "string" || request.length > 8192) return;
+      let payload;
+      try { payload = JSON.parse(request); } catch { return; }
+      if (!payload || !Number.isSafeInteger(payload.sent) || Math.abs(Date.now() - payload.sent) > 20000
+        || !validDocumentId(payload.requestId) || (!user.isGM && !validDocumentId(payload.cardId))
+        || typeof payload.actorUuid !== "string" || typeof payload.machineId !== "string" || !Array.isArray(payload.lines)) return;
+      void this.handlePurchaseRequest({ ...payload, userId: user.id }, true);
+    });
     game.socket.on(SOCKET_NAME, async (payload) => {
       if (!payload || payload.moduleId && payload.moduleId !== MODULE_ID) return;
       if (payload.type === "notify" && payload.userId === game.user.id) {
@@ -402,7 +424,8 @@ export class PurchaseService {
     }
     if (!purchaseLines.length) return false;
 
-    const access = this.checkAccess({ machineId, actor, context });
+    const machine = MachineStore.getMachine(machineId);
+    const access = this.checkAccess({ machineId, machine, actor, context });
     if (!access.allowed) {
       ui.notifications.warn(access.reason);
       return false;
@@ -411,7 +434,8 @@ export class PurchaseService {
     const requestId = foundry?.utils?.randomID?.(16) ?? `${game.user.id}-${Date.now()}-${Math.random()}`;
     if (game.user.isGM && this.isResponsibleGM()) {
       try {
-        const result = await this.enqueue({ requestId, machineId, lines: purchaseLines, actor, user: game.user, context });
+        const result = await this.enqueue({ requestId, machineId, lines: purchaseLines, actor, user: game.user,
+          context, authenticated: true });
         return { accepted: true, pending: false, requestId, result };
       } catch (error) {
         ui.notifications.warn(error.message);
@@ -429,7 +453,7 @@ export class PurchaseService {
       return false;
     }
 
-    game.socket.emit(SOCKET_NAME, {
+    const payload = {
       type: "purchase",
       moduleId: MODULE_ID,
       requestId,
@@ -438,22 +462,63 @@ export class PurchaseService {
       lines: purchaseLines,
       actorUuid: actor.uuid,
       context
-    });
+    };
+    const rule = machine.access?.keycard;
+    if (rule) {
+      let cardId = "";
+      if (!game.user.isGM) {
+        const api = getKeycardApi();
+        if (!api?.openCredentialPicker || !api.getAccessTypes().some(type => type.id === rule.typeId)) {
+          ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Keycard.Unavailable"));
+          return false;
+        }
+        let scan;
+        try {
+          scan = await api.openCredentialPicker(presentingActorId(actor), keycardRequirements(rule), { label: machine.name });
+        } catch (error) {
+          console.warn(`${MODULE_ID} | Could not open the keycard picker`, error);
+          return false;
+        }
+        if (scan.code === "Cancelled") return null;
+        if (scan.code === "Unassigned" || scan.code === "NoCredentials") {
+          ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Keycard.NoCards"));
+          return false;
+        }
+        if (scan.code !== "Granted" || !validDocumentId(scan.cardId)) {
+          ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Keycard.Denied"));
+          return false;
+        }
+        cardId = scan.cardId;
+      }
+      const request = JSON.stringify({ ...payload, sent: Date.now(), cardId });
+      if (request.length > 8192) return false;
+      // The app records the pending request before the GM can complete it.
+      setTimeout(async () => {
+        try { await game.user.setFlag(MODULE_ID, KEYCARD_PURCHASE, request); }
+        catch (error) {
+          console.warn(`${MODULE_ID} | Could not submit the vending purchase`, error);
+          notifyPurchaseResult(game.user.id, { status: "failed", requestId, machineId });
+        }
+      }, 0);
+    } else game.socket.emit(SOCKET_NAME, payload);
     ui.notifications.info(game.i18n.localize("HOLOSUITEVENDING.Notifications.Processing"));
     return { accepted: true, pending: true, requestId };
   }
 
-  static async handlePurchaseRequest(payload) {
+  static async handlePurchaseRequest(payload, authenticated = false) {
     const user = game.users.get(payload.userId);
-    const actor = await fromUuid(payload.actorUuid);
     try {
+      if (!authenticated && MachineStore.getMachine(payload.machineId)?.access?.keycard) return;
+      const actor = await fromUuid(payload.actorUuid);
       const result = await this.enqueue({
         requestId: payload.requestId,
         machineId: payload.machineId,
         lines: payload.lines,
         actor,
         user,
-        context: payload.context ?? {}
+        context: payload.context ?? {},
+        authenticated,
+        cardId: payload.cardId
       });
       notifyPurchaseResult(payload.userId, {
         status: "success",
@@ -528,7 +593,7 @@ export class PurchaseService {
     }
   }
 
-  static async processPurchase({ requestId, machineId, lines, actor, user, context = {} }) {
+  static async processPurchase({ requestId, machineId, lines, actor, user, context = {}, authenticated = false, cardId = "" }) {
     const existingReservation = MachineStore.getPendingDispense(requestId);
     if (existingReservation) {
       return {
@@ -558,6 +623,11 @@ export class PurchaseService {
       }
       const access = checkMachineAccess({ machine, actor, user, context });
       if (!access.allowed) throw new Error(access.reason);
+      const rule = machine.access?.keycard;
+      if (rule && (!authenticated || !user.active || (!user.isGM && getKeycardApi()?.checkActorKeycard?.(
+        user, presentingActorId(actor), cardId, keycardRequirements(rule)) !== "Granted"))) {
+        throw new Error(game.i18n.localize("HOLOSUITEVENDING.Keycard.Denied"));
+      }
 
       const cart = calculateCart(machine, lines);
       if (!cart.lines.length) throw new Error(game.i18n.localize("HOLOSUITEVENDING.Notifications.EmptyCart"));

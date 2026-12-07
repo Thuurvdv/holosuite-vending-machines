@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.0 - 2026-12-07
+
+### Added
+
+- Require a HoloAccess keycard type and minimum clearance at checkout with the optional HoloSuite Keycards 1.1.0 integration. Players can browse stock before presenting a card. The GM verifies the card before reserving stock or charging the buyer.
+
+### Changed
+
+- Vending Machines windows display the branding configured in HoloSuite Core.
+- Cancelling a keycard prompt preserves the cart so the player can try again.
+
 ## 1.6.0 - 2026-10-20
 
 ### Added

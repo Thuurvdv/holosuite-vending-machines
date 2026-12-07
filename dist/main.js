@@ -115,73 +115,108 @@ function g(e) {
 	return e?.image || "icons/environment/settlement/stall.webp";
 }
 //#endregion
-//#region src/machine-store.ts
-function _(e = "machine") {
-	return `${e}-${foundry?.utils?.randomID?.() ?? Math.random().toString(36).slice(2, 10)}`;
+//#region src/keycard-access.ts
+function _() {
+	let e = game.modules?.get("holosuite-keycards");
+	return e?.active ? e.api : null;
 }
 function v(e) {
+	let t = typeof e?.typeId == "string" ? e.typeId.trim() : "", n = Number(e?.minimumClearance);
+	return t ? {
+		typeId: t,
+		minimumClearance: Number.isFinite(n) ? Math.min(10, Math.max(0, Math.trunc(n))) : 0
+	} : null;
+}
+function y(e) {
+	let t = _()?.getAccessTypes?.() ?? [];
+	return e && !t.some((t) => t.id === e) && t.push({
+		id: e,
+		name: game.i18n.localize("HOLOSUITEVENDING.Keycard.UnavailableType")
+	}), t.map((t) => ({
+		...t,
+		selected: t.id === e
+	}));
+}
+function b(e) {
+	return {
+		acceptedTypeIds: [e.typeId],
+		minimumClearance: e.minimumClearance
+	};
+}
+function x(e) {
+	return e?.token?.actorId ?? e?.id;
+}
+//#endregion
+//#region src/machine-store.ts
+function S(e = "machine") {
+	return `${e}-${foundry?.utils?.randomID?.() ?? Math.random().toString(36).slice(2, 10)}`;
+}
+function C(e) {
 	return foundry.utils.deepClone(e ?? {});
 }
-function y(e, t = !1) {
+function ee(e, t = !1) {
 	return e == null || e === "" ? t : typeof e == "string" ? e === "true" || e === "on" || e === "1" : !!e;
 }
-function b(e, t = 0) {
+function w(e, t = 0) {
 	let n = Number(e);
 	return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : t;
 }
-function x(e) {
+function te(e) {
 	let t = Array.isArray(e) ? e : String(e ?? "").split(/[\s,]+/);
 	return Array.from(new Set(t.map((e) => String(e).trim()).filter(Boolean)));
 }
-function S(e) {
+function ne(e) {
 	let t = String(e ?? "").trim();
 	return r.some((e) => e.id === t) ? t : n;
 }
-function ee(e) {
+function re(e) {
 	return (String(e ?? "").trim() || "HoloSuite").slice(0, 48);
 }
-function C(e = {}) {
+function T(e = {}) {
 	return {
-		id: e.id || _("entry"),
+		id: e.id || S("entry"),
 		itemUuid: e.itemUuid || "",
-		embeddedData: e.embeddedData ? v(e.embeddedData) : null,
+		embeddedData: e.embeddedData ? C(e.embeddedData) : null,
 		displayName: e.displayName || e.name || e.embeddedData?.name || "New Item",
 		image: e.image || e.img || e.embeddedData?.img || "icons/svg/item-bag.svg",
 		price: Math.max(0, Number.isFinite(Number(e.price)) ? Number(e.price) : 0),
-		stock: b(e.stock ?? e.maxStock, 1),
-		maxStock: b(e.maxStock ?? e.stock, 1),
+		stock: w(e.stock ?? e.maxStock, 1),
+		maxStock: w(e.maxStock ?? e.stock, 1),
 		description: e.description || e.embeddedData?.system?.description?.value || ""
 	};
 }
-function w(e = {}) {
-	let t = f(Array.isArray(e.inventory) ? e.inventory.map(C) : [], 6, Array.isArray(e.overflowInventory) ? e.overflowInventory.map(C) : []), n = e.status === s.OFFLINE ? s.OFFLINE : s.ONLINE;
+function E(e = {}) {
+	let t = f(Array.isArray(e.inventory) ? e.inventory.map(T) : [], 6, Array.isArray(e.overflowInventory) ? e.overflowInventory.map(T) : []), n = e.status === s.OFFLINE ? s.OFFLINE : s.ONLINE;
 	return {
-		id: e.id || _("machine"),
+		id: e.id || S("machine"),
 		name: e.name || "New Vending Machine",
-		manufacturerName: ee(e.manufacturerName),
-		styleId: S(e.styleId),
+		manufacturerName: re(e.manufacturerName),
+		styleId: ne(e.styleId),
 		description: e.description || "",
 		image: e.image || e.icon || "icons/environment/settlement/stall.webp",
 		status: n,
-		regionIds: x(e.regionIds),
-		access: { requireProximity: y(e.access?.requireProximity ?? e.requireProximity, !0) },
+		regionIds: te(e.regionIds),
+		access: {
+			requireProximity: ee(e.access?.requireProximity ?? e.requireProximity, !0),
+			keycard: v(e.access?.keycard)
+		},
 		inventory: t.active,
 		overflowInventory: t.overflow
 	};
 }
-function T(e = {}) {
+function D(e = {}) {
 	return {
 		version: 3,
-		machines: Array.isArray(e.machines) ? e.machines.map(w) : []
+		machines: Array.isArray(e.machines) ? e.machines.map(E) : []
 	};
 }
-function E(e = [], t = []) {
+function ie(e = [], t = []) {
 	return e.length === t.length && e.every((e, n) => String(e) === String(t[n]));
 }
-function te(e, t) {
+function ae(e, t) {
 	return e?.id === t?.id && e?.itemUuid === t?.itemUuid && e?.displayName === t?.displayName && e?.image === t?.image && e?.price === t?.price && e?.stock === t?.stock && e?.maxStock === t?.maxStock && e?.description === t?.description;
 }
-function ne(e, t) {
+function oe(e, t) {
 	return !e || !t || [
 		"name",
 		"manufacturerName",
@@ -189,31 +224,31 @@ function ne(e, t) {
 		"description",
 		"image",
 		"status"
-	].some((n) => e[n] !== t[n]) || !!e.access?.requireProximity != !!t.access?.requireProximity || !E(e.regionIds, t.regionIds) || e.inventory.length !== t.inventory.length ? !1 : e.inventory.every((e, n) => te(e, t.inventory[n]));
+	].some((n) => e[n] !== t[n]) || !!e.access?.requireProximity != !!t.access?.requireProximity || !ie(e.regionIds, t.regionIds) || e.inventory.length !== t.inventory.length ? !1 : e.inventory.every((e, n) => ae(e, t.inventory[n]));
 }
-function re(e, t) {
-	return !!(e && t) && e.name === t.name && E(e.regionIds, t.regionIds);
+function se(e, t) {
+	return !!(e && t) && e.name === t.name && ie(e.regionIds, t.regionIds);
 }
-function ie(e, t) {
+function ce(e, t) {
 	let n = e?.machines ?? [], r = t?.machines ?? [], i = new Map(n.map((e) => [e.id, e])), a = new Map(r.map((e) => [e.id, e])), o = /* @__PURE__ */ new Set([...i.keys(), ...a.keys()]), s = [], c = !e;
 	for (let e of o) {
 		let t = i.get(e), n = a.get(e);
-		ne(t, n) || s.push(String(e)), re(t, n) || (c = !0);
+		oe(t, n) || s.push(String(e)), se(t, n) || (c = !0);
 	}
 	return {
 		changedMachineIds: s,
 		regionStructureChanged: c
 	};
 }
-function ae(e = {}) {
+function le(e = {}) {
 	return {
 		version: 1,
 		entries: (Array.isArray(e.entries) ? e.entries : []).slice(-250)
 	};
 }
-function D(e = {}) {
+function O(e = {}) {
 	return {
-		id: String(e.id || e.requestId || _("dispense")),
+		id: String(e.id || e.requestId || S("dispense")),
 		requestId: String(e.requestId || e.id || ""),
 		machineId: String(e.machineId || ""),
 		machineName: String(e.machineName || "Unknown machine"),
@@ -224,15 +259,15 @@ function D(e = {}) {
 		userName: String(e.userName || "Unknown user"),
 		currencyName: String(e.currencyName || "Currency"),
 		itemSummary: String(e.itemSummary || ""),
-		itemCount: b(e.itemCount, 0),
+		itemCount: w(e.itemCount, 0),
 		totalPrice: Math.max(0, Number(e.totalPrice) || 0),
 		items: Array.isArray(e.items) ? e.items.map((e) => ({
 			entryId: String(e.entryId || ""),
 			itemUuid: String(e.itemUuid || ""),
-			quantity: Math.max(1, b(e.quantity, 1)),
+			quantity: Math.max(1, w(e.quantity, 1)),
 			displayName: String(e.displayName || e.itemData?.name || "Vended Item"),
 			image: String(e.image || e.itemData?.img || "icons/svg/item-bag.svg"),
-			...e.itemData ? { itemData: v(e.itemData) } : {}
+			...e.itemData ? { itemData: C(e.itemData) } : {}
 		})) : [],
 		image: String(e.image || ""),
 		createdAt: Number(e.createdAt) || Date.now(),
@@ -240,13 +275,13 @@ function D(e = {}) {
 		status: e.status === "delivering" ? "delivering" : "pending"
 	};
 }
-function oe(e = {}) {
+function ue(e = {}) {
 	return {
 		version: 1,
-		entries: Array.isArray(e.entries) ? e.entries.map(D) : []
+		entries: Array.isArray(e.entries) ? e.entries.map(O) : []
 	};
 }
-var O = class {
+var k = class {
 	static machineStateCache = null;
 	static registerSettings() {
 		game.settings.register(e, i.machines, {
@@ -259,8 +294,8 @@ var O = class {
 				machines: []
 			},
 			onChange: (t) => {
-				let n = this.machineStateCache, r = T(t);
-				this.machineStateCache = r, Hooks.callAll(`${e}.machinesChanged`, ie(n, r));
+				let n = this.machineStateCache, r = D(t);
+				this.machineStateCache = r, Hooks.callAll(`${e}.machinesChanged`, ce(n, r));
 			}
 		}), game.settings.register(e, i.currencyName, {
 			name: game.i18n.localize("HOLOSUITEVENDING.Settings.CurrencyName.Name"),
@@ -389,16 +424,16 @@ var O = class {
 		});
 	}
 	static getState() {
-		return v(this.getCachedState());
+		return C(this.getCachedState());
 	}
 	static getCachedState() {
-		return this.machineStateCache ||= T(game.settings.get(e, i.machines)), this.machineStateCache;
+		return this.machineStateCache ||= D(game.settings.get(e, i.machines)), this.machineStateCache;
 	}
 	static async setState(t) {
 		if (!game.user.isGM) throw Error("Only a GM can update vending machine data.");
-		let n = T(t);
+		let n = D(t);
 		await game.settings.set(e, i.machines, n);
-		let r = ie(this.machineStateCache, n);
+		let r = ce(this.machineStateCache, n);
 		this.machineStateCache = n, (r.changedMachineIds.length || r.regionStructureChanged) && Hooks.callAll(`${e}.machinesChanged`, r);
 	}
 	static getMachines() {
@@ -454,7 +489,7 @@ var O = class {
 	}
 	static async upsertMachine(e) {
 		if (Array.isArray(e?.inventory) && e.inventory.length > 6) throw Error("A vending machine can contain no more than 6 products.");
-		let t = this.getState(), n = w(e), r = t.machines.findIndex((e) => e.id === n.id);
+		let t = this.getState(), n = E(e), r = t.machines.findIndex((e) => e.id === n.id);
 		return r >= 0 ? t.machines[r] = n : t.machines.push(n), await this.setState(t), n;
 	}
 	static async deleteMachine(e) {
@@ -465,7 +500,7 @@ var O = class {
 		let n = this.getState(), r = n.machines.find((t) => t.id === e);
 		if (!r) throw Error("Vending machine not found.");
 		for (let e of r.inventory) Object.prototype.hasOwnProperty.call(t, e.id) && (e.stock = Math.max(0, Math.floor(Number(t[e.id]) || 0)));
-		return await this.setState(n), w(r);
+		return await this.setState(n), E(r);
 	}
 	static async updateEntryStock(e, t, n) {
 		return this.updateEntryStocks(e, { [t]: n });
@@ -482,10 +517,10 @@ var O = class {
 		return await this.setState(e), e.machines;
 	}
 	static getLedger() {
-		return ae(game.settings.get(e, i.ledger));
+		return le(game.settings.get(e, i.ledger));
 	}
 	static getDispenseState() {
-		return oe(game.settings.get(e, i.dispenses));
+		return ue(game.settings.get(e, i.dispenses));
 	}
 	static getPendingDispenses() {
 		return this.getDispenseState().entries;
@@ -495,13 +530,13 @@ var O = class {
 	}
 	static async addPendingDispense(t) {
 		if (!game.user?.isGM) throw Error("Only a GM can authorize vending-machine delivery.");
-		let n = this.getDispenseState(), r = D(t), a = n.entries.findIndex((e) => e.requestId === r.requestId);
+		let n = this.getDispenseState(), r = O(t), a = n.entries.findIndex((e) => e.requestId === r.requestId);
 		return a >= 0 ? n.entries[a] = r : n.entries.push(r), await game.settings.set(e, i.dispenses, n), r;
 	}
 	static async updatePendingDispense(t, n) {
 		if (!game.user?.isGM) throw Error("Only a GM can update vending-machine delivery.");
 		let r = this.getDispenseState(), a = r.entries.findIndex((e) => e.requestId === t);
-		return a < 0 ? null : (r.entries[a] = D({
+		return a < 0 ? null : (r.entries[a] = O({
 			...r.entries[a],
 			...n
 		}), await game.settings.set(e, i.dispenses, r), r.entries[a]);
@@ -514,7 +549,7 @@ var O = class {
 	static async appendLedger(t) {
 		if (!game.user.isGM) return null;
 		let n = this.getLedger(), r = {
-			id: t.id || _("transaction"),
+			id: t.id || S("transaction"),
 			requestId: t.requestId || "",
 			timestamp: t.timestamp || Date.now(),
 			status: t.status === "failed" ? "failed" : "success",
@@ -548,7 +583,7 @@ var O = class {
 			version: 3,
 			exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
 			currencyName: this.getCurrencyName(),
-			machines: v(this.getMachines())
+			machines: C(this.getMachines())
 		};
 	}
 	static async importData(e) {
@@ -559,7 +594,7 @@ var O = class {
 		if (n) throw Error(`Cannot import ${n.name || "a vending machine"}: it contains ${n.inventory.length} products, but the maximum is 6.`);
 		let r = this.getState(), i = [];
 		for (let e of t) {
-			let t = w(e);
+			let t = E(e);
 			i.push(t);
 			let n = r.machines.findIndex((e) => e.id === t.id);
 			n >= 0 ? r.machines[n] = t : r.machines.push(t);
@@ -567,34 +602,34 @@ var O = class {
 		return await this.setState(r), i.length;
 	}
 	static createMachine(e = {}) {
-		return w({
-			id: _("machine"),
+		return E({
+			id: S("machine"),
 			...e
 		});
 	}
 	static createEntry(e = {}) {
-		return C({
-			id: _("entry"),
+		return T({
+			id: S("entry"),
 			...e
 		});
 	}
 };
 //#endregion
 //#region src/application-base.ts
-function se() {
+function de() {
 	return globalThis.foundry?.applications?.api ?? foundry?.applications?.api ?? null;
 }
-function ce() {
+function fe() {
 	return globalThis.foundry?.appv1?.api ?? foundry?.appv1?.api ?? null;
 }
-function le(e = {}, t = {}) {
+function pe(e = {}, t = {}) {
 	let n = globalThis.foundry?.utils?.mergeObject ?? foundry?.utils?.mergeObject;
 	return typeof n == "function" ? n(e, t, { inplace: !1 }) : {
 		...e,
 		...t
 	};
 }
-function ue(e = {}) {
+function me(e = {}) {
 	return {
 		id: String(e.id ?? `legacy-application-${Math.random().toString(36).slice(2, 10)}`),
 		tag: e.tag ?? "section",
@@ -610,18 +645,18 @@ function ue(e = {}) {
 		}
 	};
 }
-function de(e) {
+function he(e) {
 	return class extends e {
 		static get defaultOptions() {
 			return {};
 		}
 		static get DEFAULT_OPTIONS() {
-			return ue(this.defaultOptions ?? {});
+			return me(this.defaultOptions ?? {});
 		}
 		_v1Options;
 		constructor(e = {}) {
-			let t = le(new.target.defaultOptions ?? {}, e);
-			super(ue(t)), this._v1Options = t;
+			let t = pe(new.target.defaultOptions ?? {}, e);
+			super(me(t)), this._v1Options = t;
 		}
 		render(e = {}, t = {}) {
 			return typeof e == "boolean" ? super.render({
@@ -655,21 +690,21 @@ function de(e) {
 		}
 	};
 }
-function k() {
-	let e = se(), t = ce(), n = globalThis.Application ?? t?.Application ?? e?.ApplicationV1;
+function A() {
+	let e = de(), t = fe(), n = globalThis.Application ?? t?.Application ?? e?.ApplicationV1;
 	if (n) return n;
 	let r = e?.ApplicationV2;
-	return r ? de(r) : null;
+	return r ? he(r) : null;
 }
-function fe() {
-	let e = se(), t = ce(), n = globalThis.FormApplication ?? t?.FormApplication ?? e?.FormApplication ?? globalThis.Application ?? t?.Application ?? e?.ApplicationV1;
+function ge() {
+	let e = de(), t = fe(), n = globalThis.FormApplication ?? t?.FormApplication ?? e?.FormApplication ?? globalThis.Application ?? t?.Application ?? e?.ApplicationV1;
 	if (n) return n;
 	let r = e?.ApplicationV2;
-	return r ? de(r) : k();
+	return r ? he(r) : A();
 }
 //#endregion
 //#region src/region-access.mjs
-function A(e) {
+function j(e) {
 	if (!e) return [];
 	if (Array.isArray(e)) return e;
 	if (Array.isArray(e.contents)) return e.contents;
@@ -680,36 +715,36 @@ function A(e) {
 		return [];
 	}
 }
-function pe(e, t) {
+function _e(e, t) {
 	let n = String(t ?? "");
-	return !e || !n ? null : e.get?.(n) ?? A(e).find((e) => String(e?.id ?? e?._id ?? "") === n) ?? null;
+	return !e || !n ? null : e.get?.(n) ?? j(e).find((e) => String(e?.id ?? e?._id ?? "") === n) ?? null;
 }
-function me(e, t) {
+function ve(e, t) {
 	let n = String(t ?? "");
-	return !e || !n ? !1 : e.has?.(n) || e.get?.(n) ? !0 : A(e).some((e) => {
+	return !e || !n ? !1 : e.has?.(n) || e.get?.(n) ? !0 : j(e).some((e) => {
 		let t = Array.isArray(e) ? e[1] : e;
 		return String(t?.id ?? t?._id ?? t ?? "") === n;
 	});
 }
-function he(e) {
+function ye(e) {
 	return !!e && (Array.isArray(e) || Array.isArray(e.contents) || typeof e.has == "function" || typeof e.values == "function" || typeof e[Symbol.iterator] == "function");
 }
-function j(e, t) {
+function be(e, t) {
 	if (!e || !t) return !1;
 	let n = String(t.id ?? t._id ?? "");
 	return !!n && String(e.actorId ?? e.actor?.id ?? e.document?.actorId ?? "") === n;
 }
-function ge(e, t, n = "") {
+function xe(e, t, n = "") {
 	if (!e || !t) return [];
-	let r = A(e.tokens), i = pe(e.tokens, n), a = [], o = /* @__PURE__ */ new Set();
-	j(i, t) && (a.push(i), o.add(String(i.id)));
+	let r = j(e.tokens), i = _e(e.tokens, n), a = [], o = /* @__PURE__ */ new Set();
+	be(i, t) && (a.push(i), o.add(String(i.id)));
 	for (let e of r) {
 		let n = String(e?.id ?? "");
-		j(e, t) && !o.has(n) && (a.push(e), o.add(n));
+		be(e, t) && !o.has(n) && (a.push(e), o.add(n));
 	}
 	return a;
 }
-function _e(e, t) {
+function Se(e, t) {
 	let n = t?.document ?? t, r = Number(e?.grid?.size ?? e?.dimensions?.size ?? globalThis.canvas?.grid?.size ?? 100) || 100, i = Number(n?.x), a = Number(n?.y);
 	return !Number.isFinite(i) || !Number.isFinite(a) ? null : {
 		x: i + Number(n?.width ?? 1) * r / 2,
@@ -717,7 +752,7 @@ function _e(e, t) {
 		elevation: Number(n?.elevation ?? 0)
 	};
 }
-function ve(e, t) {
+function Ce(e, t) {
 	let n = [
 		e?.regions,
 		e?._regions,
@@ -725,39 +760,39 @@ function ve(e, t) {
 		e?.document?._regions,
 		e?.object?.regions
 	];
-	for (let e of n) if (he(e)) return {
+	for (let e of n) if (ye(e)) return {
 		known: !0,
-		present: me(e, t)
+		present: ve(e, t)
 	};
 	return {
 		known: !1,
 		present: !1
 	};
 }
-function ye(e, t) {
+function we(e, t) {
 	let n = [
 		e?.tokens,
 		e?._tokens,
 		e?.document?.tokens,
 		e?.object?.tokens
 	];
-	for (let e of n) if (he(e)) return {
+	for (let e of n) if (ye(e)) return {
 		known: !0,
-		present: me(e, t)
+		present: ve(e, t)
 	};
 	return {
 		known: !1,
 		present: !1
 	};
 }
-function be(e, t, n) {
+function Te(e, t, n) {
 	let r = String(e?.id ?? e?._id ?? ""), i = String(t?.id ?? t?._id ?? t?.document?.id ?? "");
 	if (!r || !i) return !1;
-	let a = ve(t, r);
+	let a = Ce(t, r);
 	if (a.known) return a.present;
-	let o = ye(e, i);
+	let o = we(e, i);
 	if (o.known) return o.present;
-	let s = _e(n, t);
+	let s = Se(n, t);
 	if (!s) return !1;
 	for (let t of [e, e?.object]) if (t) {
 		if (typeof t.testPoint == "function") {
@@ -771,24 +806,24 @@ function be(e, t, n) {
 	}
 	return !1;
 }
-function xe({ scene: e, machine: t, actor: n, tokenId: r = "" }) {
+function Ee({ scene: e, machine: t, actor: n, tokenId: r = "" }) {
 	if (!e || !t || !n) return null;
 	let i = new Set((t.regionIds ?? []).map((e) => String(e)));
 	if (!i.size) return null;
-	let a = A(e.regions).filter((e) => i.has(String(e?.id ?? e?._id ?? "")));
-	for (let t of ge(e, n, r)) for (let n of a) if (be(n, t, e)) return {
+	let a = j(e.regions).filter((e) => i.has(String(e?.id ?? e?._id ?? "")));
+	for (let t of xe(e, n, r)) for (let n of a) if (Te(n, t, e)) return {
 		region: n,
 		token: t.document ?? t
 	};
 	return null;
 }
-function Se({ scene: e, machines: t = [], actor: n, tokenId: r = "" }) {
+function De({ scene: e, machines: t = [], actor: n, tokenId: r = "" }) {
 	let i = /* @__PURE__ */ new Map();
 	if (!e || !n || !Array.isArray(t) || !t.length) return i;
-	let a = new Set(t.flatMap((e) => (e.regionIds ?? []).map((e) => String(e)))), o = A(e.regions).filter((e) => a.has(String(e?.id ?? e?._id ?? ""))), s = /* @__PURE__ */ new Map();
-	for (let t of ge(e, n, r)) for (let n of o) {
+	let a = new Set(t.flatMap((e) => (e.regionIds ?? []).map((e) => String(e)))), o = j(e.regions).filter((e) => a.has(String(e?.id ?? e?._id ?? ""))), s = /* @__PURE__ */ new Map();
+	for (let t of xe(e, n, r)) for (let n of o) {
 		let r = String(n?.id ?? n?._id ?? "");
-		!s.has(r) && be(n, t, e) && s.set(r, {
+		!s.has(r) && Te(n, t, e) && s.set(r, {
 			region: n,
 			token: t.document ?? t
 		});
@@ -801,12 +836,12 @@ function Se({ scene: e, machines: t = [], actor: n, tokenId: r = "" }) {
 }
 //#endregion
 //#region src/machine-browser-app.ts
-var Ce = k();
-function we() {
+var Oe = A();
+function ke() {
 	return canvas?.tokens?.controlled?.[0]?.actor ?? game.user.character ?? null;
 }
-function Te(e) {
-	let t = [], n = canvas?.scene, r = O.getMachines(), i = Array.from(n?.regions?.contents ?? n?.regions ?? []), a = new Map(i.map((e) => [String(e.id), e])), o = canvas?.tokens?.controlled?.[0]?.document?.id ?? "", s = Se({
+function Ae(e) {
+	let t = [], n = canvas?.scene, r = k.getMachines(), i = Array.from(n?.regions?.contents ?? n?.regions ?? []), a = new Map(i.map((e) => [String(e.id), e])), o = canvas?.tokens?.controlled?.[0]?.document?.id ?? "", s = De({
 		scene: n,
 		machines: game.user?.isGM ? [] : r.filter((e) => e.access?.requireProximity),
 		actor: e,
@@ -819,14 +854,14 @@ function Te(e) {
 		if (r && !i) continue;
 		let c = i?.region ?? n, l = i?.token?.id ?? o;
 		if (!c) continue;
-		let u = O.getMachineState(e);
+		let u = k.getMachineState(e);
 		t.push({
 			regionId: c.id,
 			tokenId: l,
 			machineId: e.id,
 			name: e.name,
 			description: e.description,
-			image: O.getMachineDisplayImage(e),
+			image: k.getMachineDisplayImage(e),
 			inventoryCount: e.inventory?.length ?? 0,
 			availableProducts: e.inventory?.filter((e) => e.stock > 0).length ?? 0,
 			totalStock: e.inventory?.reduce((e, t) => e + t.stock, 0) ?? 0,
@@ -837,7 +872,7 @@ function Te(e) {
 	}
 	return t;
 }
-var Ee = class extends Ce {
+var je = class extends Oe {
 	static get defaultOptions() {
 		return foundry.utils.mergeObject(super.defaultOptions, {
 			id: "holosuite-vending-browser",
@@ -850,9 +885,9 @@ var Ee = class extends Ce {
 		});
 	}
 	async getData() {
-		let e = we();
+		let e = ke();
 		return {
-			machines: Te(e),
+			machines: Ae(e),
 			actorName: e?.name ?? "",
 			sceneName: canvas?.scene?.name ?? "Current Scene"
 		};
@@ -860,7 +895,7 @@ var Ee = class extends Ce {
 	activateListeners(e) {
 		super.activateListeners(e), e.find("[data-action='open-machine']").on("click", (e) => {
 			let t = e.currentTarget.dataset.machineId, n = e.currentTarget.dataset.regionId, r = e.currentTarget.dataset.tokenId ?? "";
-			game.holosuiteVending.openMachine(t, we(), {
+			game.holosuiteVending.openMachine(t, ke(), {
 				source: "region-browser",
 				sceneId: canvas?.scene?.id ?? "",
 				regionId: n,
@@ -884,7 +919,7 @@ function P(e, t = M) {
 function F(e = [], t = M) {
 	return N((Array.isArray(e) ? e : []).reduce((e, n) => e + (Number(n?.amount) || 0) * P(n?.key, t), 0));
 }
-function De(e = [], t = 0, n = M) {
+function Me(e = [], t = 0, n = M) {
 	let r = Array.isArray(e) ? e : [], i = F(r, n), a = N(Math.max(0, i - Math.max(0, Number(t) || 0))), o = [...r].sort((e, t) => P(t?.key, n) - P(e?.key, n)), s = {};
 	return o.forEach((e, t) => {
 		let r = P(e?.key, n), i = t === o.length - 1 ? N(a / r) : Math.floor(N(a / r));
@@ -898,15 +933,15 @@ function De(e = [], t = 0, n = M) {
 		})), n)
 	};
 }
-function Oe(e, t = null) {
+function Ne(e, t = null) {
 	return e ? t && !t.isGM && e.userId !== t.id ? "forbidden" : e.status === "delivering" ? "busy" : "deliver" : "missing";
 }
-function ke(e, t = Date.now()) {
+function Pe(e, t = Date.now()) {
 	return Math.max(0, Number(e) - Number(t));
 }
 //#endregion
 //#region src/sf2e-currency.mjs
-function Ae(e, t = globalThis.game?.system?.id) {
+function Fe(e, t = globalThis.game?.system?.id) {
 	if (t !== "sf2e") return null;
 	let n = e?.inventory, r = Number(n?.currency?.credits);
 	return !Number.isFinite(r) || typeof n?.removeCurrency != "function" || typeof n?.addCurrency != "function" ? null : {
@@ -914,28 +949,33 @@ function Ae(e, t = globalThis.game?.system?.id) {
 		label: "Credits"
 	};
 }
-async function je(e, t) {
+async function Ie(e, t) {
 	return e.inventory.removeCurrency({ credits: Math.max(0, Number(t) || 0) });
 }
-async function Me(e, t) {
+async function Le(e, t) {
 	await e.inventory.addCurrency({ credits: Math.max(0, Number(t) || 0) });
 }
 //#endregion
 //#region src/purchase-service.ts
-var Ne = [
+var Re = "keycardPurchase", I = (e) => typeof e == "string" && /^[a-zA-Z0-9]{16}$/.test(e), ze = [
+	"system.quantity.value",
 	"system.quantity",
 	"system.qty",
 	"system.amount",
 	"system.count",
 	"system.stack",
 	"system.uses.value"
-], Pe = [
+], Be = [
 	"system.currency",
 	"system.currencies",
 	"system.money",
 	"system.wealth",
 	"system.resources.currency"
-], Fe = M, Ie = {
+], Ve = M, He = {
+	gc: 1,
+	sc: .1,
+	cc: .01
+}, Ue = {
 	cp: "CP",
 	sp: "SP",
 	ep: "EP",
@@ -948,8 +988,8 @@ var Ne = [
 	funds: "Funds",
 	wealth: "Wealth"
 };
-function I(e) {
-	for (let t of Ne) {
+function L(e) {
+	for (let t of ze) {
 		let n = foundry.utils.getProperty(e, t);
 		if (Number.isFinite(Number(n))) return {
 			path: t,
@@ -961,14 +1001,14 @@ function I(e) {
 		value: 1
 	};
 }
-function Le(e) {
+function We(e) {
 	return Array.from(e?.items ?? []);
 }
-function Re(e, t) {
+function Ge(e, t) {
 	let n = String(t).trim().toLocaleLowerCase();
-	return Le(e).find((e) => String(e.name).trim().toLocaleLowerCase() === n);
+	return We(e).find((e) => String(e.name).trim().toLocaleLowerCase() === n);
 }
-function ze(e, t) {
+function Ke(e, t) {
 	return e == null || e === "" ? [] : Number.isFinite(Number(e)) ? [{
 		key: t.split(".").at(-1) || "currency",
 		path: t,
@@ -979,70 +1019,72 @@ function ze(e, t) {
 		amount: Number(n)
 	}));
 }
-function Be(e) {
+function qe(e) {
 	if (!e) return [];
-	let t = O.getCurrencyPath(), n = t ? [t, ...Pe] : Pe, r = /* @__PURE__ */ new Set();
+	let t = k.getCurrencyPath(), n = t ? [t, ...Be] : Be, r = /* @__PURE__ */ new Set();
 	for (let t of n) {
 		if (!t || r.has(t)) continue;
 		r.add(t);
-		let n = ze(foundry.utils.getProperty(e, t), t);
+		let n = Ke(foundry.utils.getProperty(e, t), t);
 		if (n.length) return n;
 	}
 	return [];
 }
-function Ve(e) {
-	return F(e);
-}
-function He(e) {
+function Je(e) {
 	let t = e.map((e) => String(e.key).toLocaleLowerCase());
-	return t.some((e) => Object.hasOwn(Fe, e)) ? "GP" : t.length === 1 ? Ie[t[0]] ?? String(e[0].key).toLocaleUpperCase() : O.getCurrencyName();
+	return t.some((e) => Object.hasOwn(Ve, e)) ? "GP" : t.length === 1 ? Ue[t[0]] ?? String(e[0].key).toLocaleUpperCase() : k.getCurrencyName();
 }
-function L(e) {
-	let t = O.getCurrencyMode(), n = t === "item" ? null : Ae(e);
+function R(e) {
+	let t = k.getCurrencyMode(), n = t === "item" ? null : Fe(e);
 	if (n) return {
 		kind: "sf2e",
 		actor: e,
 		value: n.value,
 		label: n.label
 	};
-	let r = Be(e);
-	if ((t === "auto" || t === "actor") && r.length) return {
-		kind: "actor",
-		actor: e,
-		entries: r,
-		value: Ve(r),
-		label: O.getCreditTransformer() ? "Credits" : He(r)
-	};
+	let r = qe(e);
+	if ((t === "auto" || t === "actor") && r.length) {
+		let t = game.system?.id === "dragonbane" && r.length === 3 && r.every(({ key: e, path: t }) => Object.hasOwn(He, e) && t === `system.currency.${e}`), n = t ? He : Ve;
+		return {
+			kind: "actor",
+			actor: e,
+			entries: r,
+			multipliers: n,
+			dragonbaneCoins: t,
+			value: F(r, n),
+			label: k.getCreditTransformer() ? "Credits" : t ? game.i18n.localize("DoD.currency.gold") : Je(r)
+		};
+	}
 	if (t === "actor") return {
 		kind: "invalid",
 		actor: e,
 		value: 0,
-		label: O.getCurrencyName()
+		label: k.getCurrencyName()
 	};
-	let i = Re(e, O.getCurrencyName());
+	let i = Ge(e, k.getCurrencyName());
 	return i ? {
 		kind: "item",
 		item: i,
-		value: I(i).value,
-		label: i.name || O.getCurrencyName()
+		value: L(i).value,
+		label: i.name || k.getCurrencyName()
 	} : {
 		kind: "missing",
 		value: 0,
-		label: O.getCurrencyName()
+		label: k.getCurrencyName()
 	};
 }
-function Ue(e, t) {
+function Ye(e, t) {
 	return !t || !e ? !1 : e.isGM ? !0 : t.testUserPermission?.(e, "OWNER") ?? !1;
 }
-function R({ machine: e, actor: t, user: n, context: r = {} }) {
-	return e ? O.getMachineState(e) === s.OFFLINE ? {
+function Xe({ machine: e, actor: t, user: n, context: r = {} }) {
+	return e ? k.getMachineState(e) === s.OFFLINE ? {
 		allowed: !1,
 		reason: game.i18n.localize("HOLOSUITEVENDING.Notifications.Offline")
 	} : n?.isGM ? {
 		allowed: !0,
 		reason: ""
-	} : e.access?.requireProximity && !xe({
-		scene: pe(game.scenes, r.sceneId) ?? canvas?.scene,
+	} : e.access?.requireProximity && !Ee({
+		scene: _e(game.scenes, r.sceneId) ?? canvas?.scene,
 		machine: e,
 		actor: t,
 		tokenId: r.tokenId
@@ -1057,7 +1099,7 @@ function R({ machine: e, actor: t, user: n, context: r = {} }) {
 		reason: game.i18n.localize("HOLOSUITEVENDING.Notifications.NoMachine")
 	};
 }
-async function z(e) {
+async function Ze(e) {
 	if (e.itemUuid) {
 		let t = await fromUuid(e.itemUuid);
 		if (t) return t.toObject ? t.toObject() : foundry.utils.deepClone(t);
@@ -1071,22 +1113,22 @@ async function z(e) {
 		system: {}
 	};
 }
-async function We(e, t) {
+async function Qe(e, t) {
 	if (e.itemData) return foundry.utils.deepClone(e.itemData);
 	if (e.itemUuid) {
 		let t = await fromUuid(e.itemUuid);
 		if (t) return t.toObject ? t.toObject() : foundry.utils.deepClone(t);
 	}
-	let n = O.getMachine(t);
-	return z([...n?.inventory ?? [], ...n?.overflowInventory ?? []].find((t) => t.id === e.entryId) || {
+	let n = k.getMachine(t);
+	return Ze([...n?.inventory ?? [], ...n?.overflowInventory ?? []].find((t) => t.id === e.entryId) || {
 		displayName: e.displayName,
 		image: e.image
 	});
 }
-async function Ge(e, t) {
+async function $e(e, t) {
 	if (!e || t <= 0) return null;
 	if (e.kind === "sf2e") {
-		if (!await je(e.actor, t)) throw Error(game.i18n.format("HOLOSUITEVENDING.Notifications.NoCurrency", { currency: e.label }));
+		if (!await Ie(e.actor, t)) throw Error(game.i18n.format("HOLOSUITEVENDING.Notifications.NoCurrency", { currency: e.label }));
 		return {
 			type: "sf2e",
 			actor: e.actor,
@@ -1094,7 +1136,8 @@ async function Ge(e, t) {
 		};
 	}
 	if (e.kind === "actor") {
-		let n = Object.fromEntries(e.entries.map((e) => [e.path, e.amount])), { updates: r } = De(e.entries, t);
+		let n = Object.fromEntries(e.entries.map((e) => [e.path, e.amount])), { updates: r } = Me(e.entries, t, e.multipliers);
+		if (e.dragonbaneCoins && Object.values(r).some((e) => !Number.isSafeInteger(e))) throw Error(game.i18n.localize("HOLOSUITEVENDING.Notifications.DragonbaneCoinPrice"));
 		return await e.actor.update(r), {
 			type: "actor",
 			actor: e.actor,
@@ -1102,7 +1145,7 @@ async function Ge(e, t) {
 		};
 	}
 	if (e.kind !== "item") return null;
-	let n = e.item, r = I(n), i = n.toObject ? n.toObject() : foundry.utils.deepClone(n), a = r.value - t;
+	let n = e.item, r = L(n), i = n.toObject ? n.toObject() : foundry.utils.deepClone(n), a = r.value - t;
 	return a <= 0 ? (await n.delete(), {
 		type: "deleted",
 		actor: n.parent,
@@ -1114,10 +1157,10 @@ async function Ge(e, t) {
 		previous: r.value
 	});
 }
-async function Ke(e) {
+async function et(e) {
 	if (!e) return;
 	if (e.type === "sf2e") {
-		await Me(e.actor, e.amount);
+		await Le(e.actor, e.amount);
 		return;
 	}
 	if (e.type === "actor") {
@@ -1131,12 +1174,12 @@ async function Ke(e) {
 	let t = foundry.utils.deepClone(e.snapshot);
 	delete t._id, await e.actor.createEmbeddedDocuments("Item", [t]);
 }
-async function qe(e, t, n) {
+async function tt(e, t, n) {
 	let r = foundry.utils.deepClone(t);
 	delete r._id, r.name = r.name || "Vended Item", r.img = r.img || "icons/svg/item-bag.svg";
-	let i = I(r), a = Le(e).find((e) => e.name === r.name && e.type === r.type);
+	let i = L(r), a = We(e).find((e) => e.name === r.name && e.type === r.type);
 	if (a) {
-		let e = I(a);
+		let e = L(a);
 		if (e.path) {
 			let t = Math.max(1, i.value) * n;
 			return await a.update({ [e.path]: e.value + t }), {
@@ -1159,10 +1202,10 @@ async function qe(e, t, n) {
 		ids: (await e.createEmbeddedDocuments("Item", o)).map((e) => e.id)
 	};
 }
-async function Je(e) {
+async function nt(e) {
 	for (let t of [...e].reverse()) t.type === "updated" ? await t.item.update({ [t.path]: t.previous }) : t.ids?.length && await t.actor.deleteEmbeddedDocuments("Item", t.ids);
 }
-async function B(n, r, i) {
+async function z(n, r, i) {
 	if (game.user.id === n) {
 		ui.notifications[r]?.(i);
 		return;
@@ -1175,7 +1218,7 @@ async function B(n, r, i) {
 		message: i
 	});
 }
-function Ye(n, r) {
+function B(n, r) {
 	let i = {
 		type: "purchase-result",
 		moduleId: e,
@@ -1201,7 +1244,7 @@ function V(n, r) {
 	}
 	game.socket.emit(t, i);
 }
-async function Xe({ actor: e, itemSummary: t, totalPrice: n, currencyName: r }) {
+async function rt({ actor: e, itemSummary: t, totalPrice: n, currencyName: r }) {
 	await ChatMessage.create({
 		speaker: ChatMessage.getSpeaker({ actor: e }),
 		content: game.i18n.format("HOLOSUITEVENDING.Notifications.Purchased", {
@@ -1212,9 +1255,9 @@ async function Xe({ actor: e, itemSummary: t, totalPrice: n, currencyName: r }) 
 		})
 	});
 }
-async function Ze(t) {
+async function it(t) {
 	try {
-		return await O.appendLedger(t);
+		return await k.appendLedger(t);
 	} catch (t) {
 		return console.warn(`${e} | Could not update transaction ledger`, t), null;
 	}
@@ -1225,7 +1268,21 @@ var H = class {
 	static dispenseTimers = /* @__PURE__ */ new Map();
 	static resolvedReservationItems = /* @__PURE__ */ new Map();
 	static registerSocket() {
-		game.socket.on(t, async (t) => {
+		Hooks.on("updateUser", (t, n, r, i) => {
+			if (!game.user.isGM || !this.isResponsibleGM() || i !== t.id || !t.active) return;
+			let a = n.flags?.[e]?.[Re];
+			if (typeof a != "string" || a.length > 8192) return;
+			let o;
+			try {
+				o = JSON.parse(a);
+			} catch {
+				return;
+			}
+			!o || !Number.isSafeInteger(o.sent) || Math.abs(Date.now() - o.sent) > 2e4 || !I(o.requestId) || !t.isGM && !I(o.cardId) || typeof o.actorUuid != "string" || typeof o.machineId != "string" || !Array.isArray(o.lines) || this.handlePurchaseRequest({
+				...o,
+				userId: t.id
+			}, !0);
+		}), game.socket.on(t, async (t) => {
 			if (!(!t || t.moduleId && t.moduleId !== "holosuite-vending-machines")) {
 				if (t.type === "notify" && t.userId === game.user.id) {
 					ui.notifications[t.level || "info"]?.(t.message);
@@ -1251,18 +1308,18 @@ var H = class {
 		return game.users.find((e) => e.active && e.isGM)?.id === game.user.id;
 	}
 	static checkAccess({ machineId: e, machine: t = null, actor: n, user: r = game.user, context: i = {} }) {
-		return R({
-			machine: t ?? O.getMachine(e),
+		return Xe({
+			machine: t ?? k.getMachine(e),
 			actor: n,
 			user: r,
 			context: i
 		});
 	}
 	static getCurrencyBalance(e) {
-		return L(e).value;
+		return R(e).value;
 	}
 	static getCurrencyProfile(e) {
-		let t = L(e);
+		let t = R(e);
 		return {
 			balance: t.value,
 			label: t.label,
@@ -1282,7 +1339,7 @@ var H = class {
 		if (!n || !game.user?.isGM || !this.isResponsibleGM()) return;
 		let r = this.dispenseTimers.get(n);
 		r && window.clearTimeout(r);
-		let i = ke(t.expiresAt), a = window.setTimeout(async () => {
+		let i = Pe(t.expiresAt), a = window.setTimeout(async () => {
 			this.dispenseTimers.delete(n);
 			try {
 				await this.enqueueCollection({
@@ -1296,7 +1353,7 @@ var H = class {
 		this.dispenseTimers.set(n, a);
 	}
 	static resumePendingDispenses() {
-		if (!(!game.user?.isGM || !this.isResponsibleGM())) for (let e of O.getPendingDispenses()) this.scheduleDispense(e);
+		if (!(!game.user?.isGM || !this.isResponsibleGM())) for (let e of k.getPendingDispenses()) this.scheduleDispense(e);
 	}
 	static async requestPurchase({ machineId: n, entryId: r = "", lines: i = [], actor: a, context: o = {} }) {
 		let s = p(i.length ? i : [{
@@ -1305,66 +1362,108 @@ var H = class {
 		}]);
 		if (!a) return ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Notifications.NoActor")), !1;
 		if (!s.length) return !1;
-		let c = this.checkAccess({
+		let c = k.getMachine(n), l = this.checkAccess({
 			machineId: n,
+			machine: c,
 			actor: a,
 			context: o
 		});
-		if (!c.allowed) return ui.notifications.warn(c.reason), !1;
-		let l = foundry?.utils?.randomID?.(16) ?? `${game.user.id}-${Date.now()}-${Math.random()}`;
+		if (!l.allowed) return ui.notifications.warn(l.reason), !1;
+		let u = foundry?.utils?.randomID?.(16) ?? `${game.user.id}-${Date.now()}-${Math.random()}`;
 		if (game.user.isGM && this.isResponsibleGM()) try {
 			return {
 				accepted: !0,
 				pending: !1,
-				requestId: l,
+				requestId: u,
 				result: await this.enqueue({
-					requestId: l,
+					requestId: u,
 					machineId: n,
 					lines: s,
 					actor: a,
 					user: game.user,
-					context: o
+					context: o,
+					authenticated: !0
 				})
 			};
 		} catch (e) {
 			return ui.notifications.warn(e.message), !1;
 		}
-		return Ue(game.user, a) ? game.users.find((e) => e.active && e.isGM) ? (game.socket.emit(t, {
+		if (!Ye(game.user, a)) return ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Notifications.NoActor")), !1;
+		if (!game.users.find((e) => e.active && e.isGM)) return ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Notifications.NoGM")), !1;
+		let d = {
 			type: "purchase",
 			moduleId: e,
-			requestId: l,
+			requestId: u,
 			userId: game.user.id,
 			machineId: n,
 			lines: s,
 			actorUuid: a.uuid,
 			context: o
-		}), ui.notifications.info(game.i18n.localize("HOLOSUITEVENDING.Notifications.Processing")), {
+		}, f = c.access?.keycard;
+		if (f) {
+			let t = "";
+			if (!game.user.isGM) {
+				let n = _();
+				if (!n?.openCredentialPicker || !n.getAccessTypes().some((e) => e.id === f.typeId)) return ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Keycard.Unavailable")), !1;
+				let r;
+				try {
+					r = await n.openCredentialPicker(x(a), b(f), { label: c.name });
+				} catch (t) {
+					return console.warn(`${e} | Could not open the keycard picker`, t), !1;
+				}
+				if (r.code === "Cancelled") return null;
+				if (r.code === "Unassigned" || r.code === "NoCredentials") return ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Keycard.NoCards")), !1;
+				if (r.code !== "Granted" || !I(r.cardId)) return ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Keycard.Denied")), !1;
+				t = r.cardId;
+			}
+			let r = JSON.stringify({
+				...d,
+				sent: Date.now(),
+				cardId: t
+			});
+			if (r.length > 8192) return !1;
+			setTimeout(async () => {
+				try {
+					await game.user.setFlag(e, Re, r);
+				} catch (t) {
+					console.warn(`${e} | Could not submit the vending purchase`, t), B(game.user.id, {
+						status: "failed",
+						requestId: u,
+						machineId: n
+					});
+				}
+			}, 0);
+		} else game.socket.emit(t, d);
+		return ui.notifications.info(game.i18n.localize("HOLOSUITEVENDING.Notifications.Processing")), {
 			accepted: !0,
 			pending: !0,
-			requestId: l
-		}) : (ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Notifications.NoGM")), !1) : (ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Notifications.NoActor")), !1);
+			requestId: u
+		};
 	}
-	static async handlePurchaseRequest(t) {
-		let n = game.users.get(t.userId), r = await fromUuid(t.actorUuid);
+	static async handlePurchaseRequest(t, n = !1) {
+		let r = game.users.get(t.userId);
 		try {
-			let e = await this.enqueue({
+			if (!n && k.getMachine(t.machineId)?.access?.keycard) return;
+			let e = await fromUuid(t.actorUuid), i = await this.enqueue({
 				requestId: t.requestId,
 				machineId: t.machineId,
 				lines: t.lines,
-				actor: r,
-				user: n,
-				context: t.context ?? {}
+				actor: e,
+				user: r,
+				context: t.context ?? {},
+				authenticated: n,
+				cardId: t.cardId
 			});
-			Ye(t.userId, {
+			B(t.userId, {
 				status: "success",
 				requestId: t.requestId,
 				machineId: t.machineId,
-				reservationId: e?.reservation?.requestId ?? t.requestId,
-				itemCount: e?.cart?.itemCount ?? 0,
-				image: e?.reservation?.image ?? ""
+				reservationId: i?.reservation?.requestId ?? t.requestId,
+				itemCount: i?.cart?.itemCount ?? 0,
+				image: i?.reservation?.image ?? ""
 			});
 		} catch (n) {
-			console.warn(`${e} | Purchase failed`, n), await B(t.userId, "warn", n.message), Ye(t.userId, {
+			console.warn(`${e} | Purchase failed`, n), await z(t.userId, "warn", n.message), B(t.userId, {
 				status: "failed",
 				requestId: t.requestId,
 				machineId: t.machineId,
@@ -1413,72 +1512,74 @@ var H = class {
 				automatic: n?.automatic === !0
 			});
 		} catch (n) {
-			console.warn(`${e} | Collection failed`, n), await B(t.userId, "warn", n.message), V(t.userId, {
+			console.warn(`${e} | Collection failed`, n), await z(t.userId, "warn", n.message), V(t.userId, {
 				status: "failed",
 				requestId: t.requestId,
 				message: n.message
 			});
 		}
 	}
-	static async processPurchase({ requestId: t, machineId: n, lines: r, actor: i, user: a, context: o = {} }) {
-		let s = O.getPendingDispense(t);
-		if (s) return {
+	static async processPurchase({ requestId: t, machineId: n, lines: r, actor: i, user: a, context: o = {}, authenticated: s = !1, cardId: c = "" }) {
+		let l = k.getPendingDispense(t);
+		if (l) return {
 			duplicate: !0,
-			reservation: s,
+			reservation: l,
 			cart: {
-				itemCount: s.itemCount,
-				totalPrice: s.totalPrice,
+				itemCount: l.itemCount,
+				totalPrice: l.totalPrice,
 				lines: []
 			}
 		};
-		if (this.processedRequests.has(t) || O.hasProcessedRequest(t)) return { duplicate: !0 };
-		let c = L(i), l = c.label, u = O.getMachine(n), d = {
+		if (this.processedRequests.has(t) || k.hasProcessedRequest(t)) return { duplicate: !0 };
+		let u = R(i), d = u.label, f = k.getMachine(n), p = {
 			requestId: t,
 			machineId: n,
-			machineName: u?.name ?? "Unknown machine",
+			machineName: f?.name ?? "Unknown machine",
 			actorId: i?.id ?? "",
 			actorName: i?.name ?? "Unknown actor",
 			userId: a?.id ?? "",
 			userName: a?.name ?? "Unknown user",
-			currencyName: l
+			currencyName: d
 		};
 		try {
-			if (!Ue(a, i)) throw Error(game.i18n.localize("HOLOSUITEVENDING.Notifications.NoActor"));
-			let s = R({
-				machine: u,
+			if (!Ye(a, i)) throw Error(game.i18n.localize("HOLOSUITEVENDING.Notifications.NoActor"));
+			let l = Xe({
+				machine: f,
 				actor: i,
 				user: a,
 				context: o
 			});
-			if (!s.allowed) throw Error(s.reason);
-			let d = m(u, r);
-			if (!d.lines.length) throw Error(game.i18n.localize("HOLOSUITEVENDING.Notifications.EmptyCart"));
-			if (d.totalPrice > 0 && c.kind === "invalid") throw Error(game.i18n.format("HOLOSUITEVENDING.Notifications.CurrencyPathInvalid", { path: O.getCurrencyPath() || "automatic detection" }));
-			if (d.totalPrice > 0 && c.value < d.totalPrice) throw Error(game.i18n.format("HOLOSUITEVENDING.Notifications.NoCurrency", { currency: l }));
-			let f = await Promise.all(d.lines.map(async (e) => ({
+			if (!l.allowed) throw Error(l.reason);
+			let p = f.access?.keycard;
+			if (p && (!s || !a.active || !a.isGM && _()?.checkActorKeycard?.(a, x(i), c, b(p)) !== "Granted")) throw Error(game.i18n.localize("HOLOSUITEVENDING.Keycard.Denied"));
+			let h = m(f, r);
+			if (!h.lines.length) throw Error(game.i18n.localize("HOLOSUITEVENDING.Notifications.EmptyCart"));
+			if (h.totalPrice > 0 && u.kind === "invalid") throw Error(game.i18n.format("HOLOSUITEVENDING.Notifications.CurrencyPathInvalid", { path: k.getCurrencyPath() || "automatic detection" }));
+			if (h.totalPrice > 0 && u.value < h.totalPrice) throw Error(game.i18n.format("HOLOSUITEVENDING.Notifications.NoCurrency", { currency: d }));
+			let g = await Promise.all(h.lines.map(async (e) => ({
 				line: e,
-				itemData: await z(e.entry)
-			}))), p = null, h = Object.fromEntries(d.lines.map((e) => [e.entryId, e.entry.stock])), g = !1, _ = null;
+				itemData: await Ze(e.entry)
+			}))), v = null, y = Object.fromEntries(h.lines.map((e) => [e.entryId, e.entry.stock])), S = !1, C = null;
 			try {
-				p = await Ge(c, d.totalPrice);
-				let e = Object.fromEntries(d.lines.map((e) => [e.entryId, e.entry.stock - e.quantity]));
-				await O.updateEntryStocks(n, e), g = !0;
-				let r = d.lines.map((e) => `${e.quantity}× ${e.entry.displayName}`).join(", ");
-				_ = await O.addPendingDispense({
+				v = await $e(u, h.totalPrice);
+				let e = Object.fromEntries(h.lines.map((e) => [e.entryId, e.entry.stock - e.quantity]));
+				await k.updateEntryStocks(n, e), S = !0;
+				let r = h.lines.map((e) => `${e.quantity}× ${e.entry.displayName}`).join(", ");
+				C = await k.addPendingDispense({
 					id: t,
 					requestId: t,
 					machineId: n,
-					machineName: u.name,
+					machineName: f.name,
 					actorUuid: i.uuid,
 					actorId: i.id,
 					actorName: i.name,
 					userId: a.id,
 					userName: a.name,
-					currencyName: l,
+					currencyName: d,
 					itemSummary: r,
-					itemCount: d.itemCount,
-					totalPrice: d.totalPrice,
-					items: f.map((e) => ({
+					itemCount: h.itemCount,
+					totalPrice: h.totalPrice,
+					items: g.map((e) => ({
 						entryId: e.line.entry.id,
 						itemUuid: e.line.entry.itemUuid,
 						...e.line.entry.itemUuid ? {} : { itemData: e.itemData },
@@ -1486,38 +1587,38 @@ var H = class {
 						displayName: e.line.entry.displayName,
 						image: e.line.entry.image
 					})),
-					image: d.itemCount > 1 ? "icons/svg/item-bag.svg" : f[0]?.line?.entry?.image ?? "",
+					image: h.itemCount > 1 ? "icons/svg/item-bag.svg" : g[0]?.line?.entry?.image ?? "",
 					createdAt: Date.now(),
 					expiresAt: Date.now() + 10850,
 					status: "pending"
-				}), this.resolvedReservationItems.set(t, new Map(f.map((e) => [e.line.entry.id, e.itemData])));
+				}), this.resolvedReservationItems.set(t, new Map(g.map((e) => [e.line.entry.id, e.itemData])));
 			} catch (t) {
-				if (g) try {
-					await O.updateEntryStocks(n, h);
+				if (S) try {
+					await k.updateEntryStocks(n, y);
 				} catch (t) {
 					console.error(`${e} | Reserved-stock rollback failed`, t);
 				}
 				try {
-					await Ke(p);
+					await et(v);
 				} catch (t) {
 					console.error(`${e} | Currency rollback failed`, t);
 				}
 				throw t;
 			}
-			return this.processedRequests.add(t), this.processedRequests.size > 500 && this.processedRequests.delete(this.processedRequests.values().next().value), this.scheduleDispense(_), {
-				cart: d,
-				reservation: _
+			return this.processedRequests.add(t), this.processedRequests.size > 500 && this.processedRequests.delete(this.processedRequests.values().next().value), this.scheduleDispense(C), {
+				cart: h,
+				reservation: C
 			};
 		} catch (e) {
-			throw await Ze({
-				...d,
+			throw await it({
+				...p,
 				status: "failed",
 				error: e.message
 			}), e;
 		}
 	}
 	static async finalizeDispense({ requestId: t, user: n = null, automatic: r = !1, notifyResult: i = !0 }) {
-		let a = O.getPendingDispense(t), o = Oe(a, n);
+		let a = k.getPendingDispense(t), o = Ne(a, n);
 		if (o === "missing") return this.resolvedReservationItems.delete(t), {
 			duplicate: !0,
 			automatic: r
@@ -1526,28 +1627,28 @@ var H = class {
 		if (o === "busy") throw Error(game.i18n.localize("HOLOSUITEVENDING.Notifications.CollectionBusy"));
 		let s = await fromUuid(a.actorUuid);
 		if (!s) throw Error(game.i18n.localize("HOLOSUITEVENDING.Notifications.NoActor"));
-		await O.updatePendingDispense(t, { status: "delivering" });
+		await k.updatePendingDispense(t, { status: "delivering" });
 		let c = [];
 		try {
 			let e = this.resolvedReservationItems.get(t);
 			for (let t of a.items) {
-				let n = e?.get(t.entryId) ?? await We(t, a.machineId);
-				c.push(await qe(s, n, t.quantity));
+				let n = e?.get(t.entryId) ?? await Qe(t, a.machineId);
+				c.push(await tt(s, n, t.quantity));
 			}
-			await O.removePendingDispense(t), this.resolvedReservationItems.delete(t);
+			await k.removePendingDispense(t), this.resolvedReservationItems.delete(t);
 		} catch (n) {
 			try {
-				await Je(c);
+				await nt(c);
 			} catch (t) {
 				console.error(`${e} | Collected-item rollback failed`, t);
 			}
-			throw await O.updatePendingDispense(t, { status: "pending" }), this.scheduleDispense({
+			throw await k.updatePendingDispense(t, { status: "pending" }), this.scheduleDispense({
 				...a,
 				expiresAt: Date.now() + 5e3
 			}), n;
 		}
 		let l = this.dispenseTimers.get(t);
-		l && window.clearTimeout(l), this.dispenseTimers.delete(t), await Ze({
+		l && window.clearTimeout(l), this.dispenseTimers.delete(t), await it({
 			requestId: t,
 			machineId: a.machineId,
 			machineName: a.machineName,
@@ -1562,7 +1663,7 @@ var H = class {
 			totalPrice: a.totalPrice
 		});
 		try {
-			await Xe({
+			await rt({
 				actor: s,
 				itemSummary: a.itemSummary,
 				totalPrice: a.totalPrice,
@@ -1571,7 +1672,7 @@ var H = class {
 		} catch (t) {
 			console.warn(`${e} | Could not create purchase chat message`, t);
 		}
-		return await B(a.userId, "info", game.i18n.format("HOLOSUITEVENDING.Notifications.Purchased", {
+		return await z(a.userId, "info", game.i18n.format("HOLOSUITEVENDING.Notifications.Purchased", {
 			actor: a.actorName,
 			item: a.itemSummary,
 			price: u(a.totalPrice),
@@ -1599,24 +1700,24 @@ var H = class {
 			context: i
 		});
 	}
-}, Qe = k(), U = /* @__PURE__ */ new Set();
-function $e(e) {
+}, at = A(), U = /* @__PURE__ */ new Set();
+function ot(e) {
 	return e || (canvas?.tokens?.controlled?.[0]?.actor ? canvas.tokens.controlled[0].actor : game.user.character ?? null);
 }
-function et(e) {
+function st(e) {
 	let t = document.createElement("div");
 	return t.innerHTML = String(e ?? ""), String(t.textContent ?? "").replace(/\s+/g, " ").trim();
 }
-function tt(e, t = 180) {
+function ct(e, t = 180) {
 	if (e.length <= t) return e;
 	let n = e.slice(0, Math.max(1, t - 1)), r = n.lastIndexOf(" "), i = r >= Math.floor(t * .65) ? r : n.length;
 	return `${n.slice(0, i).trimEnd()}…`;
 }
-function nt(e) {
+function lt(e) {
 	let t = document.createElement("div");
 	return t.textContent = String(e ?? ""), t.innerHTML;
 }
-async function rt(t, n) {
+async function ut(t, n) {
 	if (!t) return null;
 	let r = globalThis.AudioHelper ?? globalThis.foundry?.audio?.AudioHelper;
 	if (r?.play) try {
@@ -1642,7 +1743,7 @@ function W(t) {
 		console.warn(`${e} | Could not stop vending audio`, t);
 	}
 }
-var G = class extends Qe {
+var G = class extends at {
 	machineId;
 	actor;
 	selectedEntryId;
@@ -1664,7 +1765,7 @@ var G = class extends Qe {
 		super({
 			...t,
 			id: `holosuite-vending-machine-${e}`
-		}), this.machineId = e, this.actor = $e(t.actor), this.selectedEntryId = t.selectedEntryId ?? null, this.context = t.context ?? {}, this.cart = /* @__PURE__ */ new Map(), this.lastDispense = null, this.pendingRequestId = null, this.pendingDispense = null, this.activeReservationId = null, this.checkoutPending = !1, this.pendingFocusSelector = "", this.dispenseTimers = /* @__PURE__ */ new Set(), this.audioHandles = /* @__PURE__ */ new Map(), this.audioRequestVersions = /* @__PURE__ */ new Map(), this.isClosing = !1, this.viewportResizeFrame = null, this.viewportResizeHandler = () => {
+		}), this.machineId = e, this.actor = ot(t.actor), this.selectedEntryId = t.selectedEntryId ?? null, this.context = t.context ?? {}, this.cart = /* @__PURE__ */ new Map(), this.lastDispense = null, this.pendingRequestId = null, this.pendingDispense = null, this.activeReservationId = null, this.checkoutPending = !1, this.pendingFocusSelector = "", this.dispenseTimers = /* @__PURE__ */ new Set(), this.audioHandles = /* @__PURE__ */ new Map(), this.audioRequestVersions = /* @__PURE__ */ new Map(), this.isClosing = !1, this.viewportResizeFrame = null, this.viewportResizeHandler = () => {
 			this.viewportResizeFrame === null && (this.viewportResizeFrame = window.requestAnimationFrame(() => {
 				this.viewportResizeFrame = null, this.applyViewportScale();
 			}));
@@ -1683,7 +1784,7 @@ var G = class extends Qe {
 		});
 	}
 	get title() {
-		return O.getMachine(this.machineId)?.name ?? "HoloSuite Vending Machine";
+		return k.getMachine(this.machineId)?.name ?? "HoloSuite Vending Machine";
 	}
 	async close(e = {}) {
 		this.isClosing = !0, this.clearDispenseTimers(), this.viewportResizeFrame !== null && window.cancelAnimationFrame(this.viewportResizeFrame), this.viewportResizeFrame = null;
@@ -1691,14 +1792,14 @@ var G = class extends Qe {
 		return this.audioHandles.clear(), window.removeEventListener("resize", this.viewportResizeHandler), U.delete(this), super.close(e);
 	}
 	get machine() {
-		return O.getMachine(this.machineId);
+		return k.getMachine(this.machineId);
 	}
 	playAudio(e) {
-		let t = O.getAudioConfig(), n = t[e];
+		let t = k.getAudioConfig(), n = t[e];
 		if (!t.enabled || !n || t.volume <= 0) return;
 		W(this.audioHandles.get(e)), this.audioHandles.delete(e);
 		let r = (this.audioRequestVersions.get(e) ?? 0) + 1;
-		this.audioRequestVersions.set(e, r), rt(n, t.volume).then((t) => {
+		this.audioRequestVersions.set(e, r), ut(n, t.volume).then((t) => {
 			if (t) {
 				if (this.isClosing || this.audioRequestVersions.get(e) !== r) {
 					W(t);
@@ -1720,10 +1821,10 @@ var G = class extends Qe {
 		} catch (t) {
 			console.warn(`${e} | Could not open source item ${n.itemUuid}`, t);
 		}
-		let r = et(n.description);
+		let r = st(n.description);
 		new Dialog({
 			title: n.displayName || "Product Details",
-			content: `<div class="hsv-product-dialog"><p>${nt(r || "No product description supplied.")}</p></div>`,
+			content: `<div class="hsv-product-dialog"><p>${lt(r || "No product description supplied.")}</p></div>`,
 			buttons: { close: { label: "Close" } },
 			default: "close"
 		}).render(!0);
@@ -1854,8 +1955,8 @@ var G = class extends Qe {
 			machine: e,
 			actor: this.actor,
 			context: this.context
-		}), l = O.getMachineState(e), f = t.map((e, t) => {
-			let n = e.maxStock > 0 ? e.stock / e.maxStock : 0, a = e.stock > 0 ? Math.max(1, Math.ceil(n * 10)) : 0, o = e.stock > 0 && e.stock <= Math.max(1, Math.ceil(e.maxStock * .25)), s = et(e.description);
+		}), l = k.getMachineState(e), f = t.map((e, t) => {
+			let n = e.maxStock > 0 ? e.stock / e.maxStock : 0, a = e.stock > 0 ? Math.max(1, Math.ceil(n * 10)) : 0, o = e.stock > 0 && e.stock <= Math.max(1, Math.ceil(e.maxStock * .25)), s = st(e.description);
 			return {
 				...e,
 				slotCode: `${String.fromCharCode(65 + Math.floor(t / 3))}${String(t % 3 + 1).padStart(2, "0")}`,
@@ -1865,7 +1966,7 @@ var G = class extends Qe {
 				affordable: e.price <= r,
 				priceDisplay: u(e.price),
 				cartQuantity: this.cart.get(e.id) ?? 0,
-				descriptionPreview: tt(s) || "No product profile supplied.",
+				descriptionPreview: ct(s) || "No product profile supplied.",
 				descriptionCanOpen: !!(e.itemUuid || s),
 				stockSegments: Array.from({ length: 10 }, (e, t) => ({ active: t < a }))
 			};
@@ -1919,7 +2020,7 @@ var G = class extends Qe {
 			manufacturerName: e?.manufacturerName ?? "HoloSuite",
 			machineStyleId: x,
 			machineStyleBaseId: S,
-			machineDisplayImage: O.getMachineDisplayImage(e),
+			machineDisplayImage: k.getMachineDisplayImage(e),
 			machineState: l,
 			machineOffline: l === "offline",
 			machineSoldOut: l === "sold-out",
@@ -2002,6 +2103,7 @@ var G = class extends Qe {
 			let e = globalThis.CSS?.escape?.(this.selectedEntryId ?? "") ?? this.selectedEntryId;
 			this.renderWithFocus(`[data-action='select-entry'][data-entry-id='${e}']`);
 		}), e.find("[data-action='checkout']").on("click", async () => {
+			if (this.checkoutPending) return;
 			if (!this.actor) {
 				ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Notifications.NoActor"));
 				return;
@@ -2011,40 +2113,50 @@ var G = class extends Qe {
 				quantity: t
 			}));
 			if (!e.length) return;
-			let t = e.reduce((e, t) => e + t.quantity, 0), n = e.reduce((e, t) => e + (this.machine?.inventory?.find((e) => e.id === t.entryId)?.price ?? 0) * t.quantity, 0), r = t > 1 ? "icons/svg/item-bag.svg" : this.machine?.inventory?.find((t) => t.id === e[0].entryId)?.image ?? "";
-			if (!await Dialog.confirm({
+			let t = e.reduce((e, t) => e + t.quantity, 0), n = e.reduce((e, t) => e + (this.machine?.inventory?.find((e) => e.id === t.entryId)?.price ?? 0) * t.quantity, 0), r = t > 1 ? "icons/svg/item-bag.svg" : this.machine?.inventory?.find((t) => t.id === e[0].entryId)?.image ?? "", i = !!this.machine?.access.keycard && !game.user.isGM;
+			this.checkoutPending = !0;
+			let a = await Dialog.confirm({
 				title: game.i18n.localize("HOLOSUITEVENDING.Cart.Checkout"),
 				content: `<p>${game.i18n.format("HOLOSUITEVENDING.Cart.Confirm", {
 					count: t,
 					total: u(n),
 					currency: H.getCurrencyProfile(this.actor).label
-				})}</p>`
-			})) return;
-			this.checkoutPending = !0, this.lastDispense = {
+				})}</p>${i ? `<p>${game.i18n.localize("HOLOSUITEVENDING.Keycard.CheckoutPrompt")}</p>` : ""}`
+			}).finally(() => {
+				this.checkoutPending = !1;
+			});
+			if (this.isClosing) return;
+			if (!a) {
+				this.render(!1);
+				return;
+			}
+			this.checkoutPending = !0, i || (this.lastDispense = {
 				state: "authorizing",
 				message: "PROCESSING PAYMENT"
-			}, this.render(!1), this.playAudio("purchase");
-			let i = await H.requestPurchase({
+			}, this.render(!1), this.playAudio("purchase"));
+			let o = await H.requestPurchase({
 				machineId: this.machineId,
 				lines: e,
 				actor: this.actor,
 				context: this.context
 			});
-			if (i) {
-				if (i.pending) {
-					this.clearDispenseTimers(), this.pendingRequestId = i.requestId, this.pendingDispense = {
-						itemCount: t,
-						image: r
-					}, this.lastDispense = {
-						state: "authorizing",
-						message: "AWAITING GM AUTHORIZATION"
-					}, this.render(!1);
-					let e = i.requestId;
-					this.scheduleDispense(() => {
-						this.pendingRequestId === e && this.showDispenseFailure("AUTHORIZATION TIMED OUT");
-					}, 15e3);
-				} else this.cart.clear(), this.beginDispenseSequence(i.result?.cart?.itemCount ?? t, i.result?.reservation?.image || r, i.result?.reservation?.requestId || i.requestId);
-			} else this.showDispenseFailure("AUTHORIZATION FAILED: CART PRESERVED");
+			if (!this.isClosing) {
+				if (o) {
+					if (i && this.playAudio("purchase"), o.pending) {
+						this.clearDispenseTimers(), this.pendingRequestId = o.requestId, this.pendingDispense = {
+							itemCount: t,
+							image: r
+						}, this.lastDispense = {
+							state: "authorizing",
+							message: "AWAITING GM AUTHORIZATION"
+						}, this.render(!1);
+						let e = o.requestId;
+						this.scheduleDispense(() => {
+							this.pendingRequestId === e && this.showDispenseFailure("AUTHORIZATION TIMED OUT");
+						}, 15e3);
+					} else this.cart.clear(), this.beginDispenseSequence(o.result?.cart?.itemCount ?? t, o.result?.reservation?.image || r, o.result?.reservation?.requestId || o.requestId);
+				} else o === null ? (this.checkoutPending = !1, this.lastDispense = null, this.render(!1)) : this.showDispenseFailure("AUTHORIZATION FAILED: CART PRESERVED");
+			}
 		});
 	}
 	static refreshMachine(e) {
@@ -2063,8 +2175,8 @@ var G = class extends Qe {
 	static handleCollectionResult(e) {
 		for (let t of U) t.handleCollectionResult(e);
 	}
-}, it = k(), at = fe();
-function ot(e) {
+}, dt = A(), ft = ge();
+function pt(e) {
 	let t = {
 		machine: {},
 		entries: {}
@@ -2087,7 +2199,7 @@ function K(e, t = 0) {
 	let n = Number(e);
 	return Number.isFinite(n) ? n : t;
 }
-function st(e, t) {
+function mt(e, t) {
 	let n = JSON.stringify(e, null, 2), r = globalThis.saveDataToFile;
 	if (typeof r == "function") {
 		r(n, "application/json", t);
@@ -2096,7 +2208,7 @@ function st(e, t) {
 	let i = URL.createObjectURL(new Blob([n], { type: "application/json" })), a = document.createElement("a");
 	a.href = i, a.download = t, a.click(), URL.revokeObjectURL(i);
 }
-async function ct() {
+async function ht() {
 	return new Promise((e, t) => {
 		let n = document.createElement("input");
 		n.type = "file", n.accept = ".json,application/json", n.addEventListener("change", async () => {
@@ -2110,7 +2222,7 @@ async function ct() {
 		}, { once: !0 }), n.click();
 	});
 }
-function lt(e = []) {
+function gt(e = []) {
 	let t = new Set(e);
 	return Array.from(canvas?.scene?.regions?.contents ?? canvas?.scene?.regions ?? []).map((e) => ({
 		id: String(e.id ?? ""),
@@ -2118,13 +2230,13 @@ function lt(e = []) {
 		selected: t.has(String(e.id ?? ""))
 	})).filter((e) => e.id);
 }
-async function ut(e) {
+async function _t(e) {
 	let t = e.dataTransfer?.getData("text/plain");
 	if (!t) return null;
 	let n = JSON.parse(t), r = await Item.fromDropData(n);
 	if (!r) return null;
 	let i = r.toObject();
-	return O.createEntry({
+	return k.createEntry({
 		itemUuid: r.uuid ?? n.uuid ?? "",
 		embeddedData: i,
 		displayName: r.name,
@@ -2135,7 +2247,7 @@ async function ut(e) {
 		maxStock: 1
 	});
 }
-var dt = class extends at {
+var vt = class extends ft {
 	machineChangeHook;
 	constructor(t = {}) {
 		super(t), this.machineChangeHook = Hooks.on(`${e}.machinesChanged`, () => this.render(!1));
@@ -2155,15 +2267,15 @@ var dt = class extends at {
 		});
 	}
 	async getData() {
-		let e = O.getLedger().entries.slice(-25).reverse().map((e) => ({
+		let e = k.getLedger().entries.slice(-25).reverse().map((e) => ({
 			...e,
 			totalPriceDisplay: u(e.totalPrice),
 			timeLabel: new Date(e.timestamp).toLocaleString(),
 			failed: e.status === "failed"
 		}));
 		return {
-			machines: O.getMachines().map((e) => {
-				let t = O.getMachineState(e);
+			machines: k.getMachines().map((e) => {
+				let t = k.getMachineState(e);
 				return {
 					...e,
 					state: t,
@@ -2176,16 +2288,16 @@ var dt = class extends at {
 					totalCapacity: e.inventory.reduce((e, t) => e + t.maxStock, 0)
 				};
 			}),
-			currencyName: O.getCurrencyName(),
-			currencySourceLabel: O.getCurrencySourceLabel(),
-			creditTransformer: O.getCreditTransformer(),
+			currencyName: k.getCurrencyName(),
+			currencySourceLabel: k.getCurrencySourceLabel(),
+			creditTransformer: k.getCreditTransformer(),
 			ledger: e,
 			hasLedger: e.length > 0
 		};
 	}
 	activateListeners(t) {
 		super.activateListeners(t), t.find("[name='creditTransformer']").on("change", async (e) => {
-			await O.setCreditTransformer(e.currentTarget.checked), this.render(!1);
+			await k.setCreditTransformer(e.currentTarget.checked), this.render(!1);
 		}), t.find("[data-action='open-machine']").on("click", (e) => {
 			let t = e.currentTarget.dataset.machineId, n = canvas?.tokens?.controlled?.[0] ?? null, r = n?.actor ?? game.user?.character ?? null;
 			if (!r) {
@@ -2201,47 +2313,47 @@ var dt = class extends at {
 				}
 			}).render(!0);
 		}), t.find("[data-action='create-machine']").on("click", () => {
-			let e = O.createMachine();
+			let e = k.createMachine();
 			new q(e.id, {
 				draft: e,
 				isNew: !0
 			}).render(!0);
 		}), t.find("[data-action='duplicate-machine']").on("click", async (e) => {
-			let t = O.getMachine(e.currentTarget.dataset.machineId);
+			let t = k.getMachine(e.currentTarget.dataset.machineId);
 			if (!t) return;
 			let n = foundry.utils.deepClone(t);
-			delete n.id, n.name = `${t.name} Copy`, new q((await O.upsertMachine(O.createMachine(n))).id).render(!0);
+			delete n.id, n.name = `${t.name} Copy`, new q((await k.upsertMachine(k.createMachine(n))).id).render(!0);
 		}), t.find("[data-action='toggle-machine']").on("click", async (e) => {
-			let t = O.getMachine(e.currentTarget.dataset.machineId);
-			t && await O.upsertMachine({
+			let t = k.getMachine(e.currentTarget.dataset.machineId);
+			t && await k.upsertMachine({
 				...t,
 				status: t.status === "offline" ? "online" : "offline"
 			});
 		}), t.find("[data-action='restock-machine']").on("click", async (e) => {
-			await O.restockMachine(e.currentTarget.dataset.machineId), ui.notifications.info(game.i18n.localize("HOLOSUITEVENDING.Notifications.Restocked"));
+			await k.restockMachine(e.currentTarget.dataset.machineId), ui.notifications.info(game.i18n.localize("HOLOSUITEVENDING.Notifications.Restocked"));
 		}), t.find("[data-action='restock-all']").on("click", async () => {
 			await Dialog.confirm({
 				title: game.i18n.localize("HOLOSUITEVENDING.Manager.RestockAllTitle"),
 				content: `<p>${game.i18n.localize("HOLOSUITEVENDING.Manager.RestockAllConfirm")}</p>`
-			}) && (await O.restockAll(), ui.notifications.info(game.i18n.localize("HOLOSUITEVENDING.Notifications.RestockedAll")));
+			}) && (await k.restockAll(), ui.notifications.info(game.i18n.localize("HOLOSUITEVENDING.Notifications.RestockedAll")));
 		}), t.find("[data-action='export-machines']").on("click", () => {
-			st(O.exportData(), "holosuite-vending-machines.json");
+			mt(k.exportData(), "holosuite-vending-machines.json");
 		}), t.find("[data-action='import-machines']").on("click", async () => {
 			try {
-				let e = await ct();
+				let e = await ht();
 				if (!e) return;
-				let t = await O.importData(e);
+				let t = await k.importData(e);
 				ui.notifications.info(game.i18n.format("HOLOSUITEVENDING.Notifications.Imported", { count: t }));
 			} catch (t) {
 				console.error(`${e} | Import failed`, t), ui.notifications.error(t?.message || game.i18n.localize("HOLOSUITEVENDING.Notifications.ImportFailed"));
 			}
 		}), t.find("[data-action='export-ledger']").on("click", () => {
-			st(O.getLedger(), "holosuite-vending-ledger.json");
+			mt(k.getLedger(), "holosuite-vending-ledger.json");
 		}), t.find("[data-action='clear-ledger']").on("click", async () => {
 			await Dialog.confirm({
 				title: game.i18n.localize("HOLOSUITEVENDING.Ledger.Clear"),
 				content: `<p>${game.i18n.localize("HOLOSUITEVENDING.Ledger.ClearConfirm")}</p>`
-			}) && (await O.clearLedger(), this.render(!1));
+			}) && (await k.clearLedger(), this.render(!1));
 		}), t.find("[data-action='edit-machine']").on("click", (e) => {
 			new q(e.currentTarget.dataset.machineId).render(!0);
 		}), t.find("[data-action='delete-machine']").on("click", async (e) => {
@@ -2249,10 +2361,10 @@ var dt = class extends at {
 			await Dialog.confirm({
 				title: "Delete Vending Machine",
 				content: "<p>Delete this vending machine? Linked Regions will no longer open it.</p>"
-			}) && await O.deleteMachine(t);
+			}) && await k.deleteMachine(t);
 		});
 	}
-}, q = class extends it {
+}, q = class extends dt {
 	machineId;
 	draft;
 	isDirty;
@@ -2262,7 +2374,7 @@ var dt = class extends at {
 		super({
 			...t,
 			id: `holosuite-vending-editor-${e}`
-		}), this.machineId = e, this.draft = foundry.utils.deepClone(t.draft ?? O.getMachine(e) ?? O.createMachine({ id: e })), this.isDirty = t.isNew === !0, this.pendingScrollEntryId = null, this.pendingEditorScroll = null;
+		}), this.machineId = e, this.draft = foundry.utils.deepClone(t.draft ?? k.getMachine(e) ?? k.createMachine({ id: e })), this.isDirty = t.isNew === !0, this.pendingScrollEntryId = null, this.pendingEditorScroll = null;
 	}
 	static get defaultOptions() {
 		return foundry.utils.mergeObject(super.defaultOptions, {
@@ -2285,7 +2397,7 @@ var dt = class extends at {
 		}) ? this : super.close(e);
 	}
 	async getData() {
-		let e = this.draft, t = lt(e?.regionIds ?? []);
+		let e = this.draft, t = gt(e?.regionIds ?? []), n = y(e.access.keycard?.typeId);
 		return {
 			machine: e,
 			entries: e.inventory.map((t, n) => ({
@@ -2306,9 +2418,10 @@ var dt = class extends at {
 			})),
 			machineOffline: e?.status === "offline",
 			regionOptions: t,
+			keycardTypes: n,
 			hasSceneRegions: t.length > 0,
 			sceneName: canvas?.scene?.name ?? "Current Scene",
-			currencyName: O.getCurrencyName()
+			currencyName: k.getCurrencyName()
 		};
 	}
 	markDirty(e) {
@@ -2351,7 +2464,7 @@ var dt = class extends at {
 	}
 	syncDraftFromForm(e) {
 		if (!e) return this.draft;
-		let t = ot(e), n = this.draft, r = new Set(lt().map((e) => e.id)), i = t.machine?.regionIds, a = (Array.isArray(i) ? i : [i]).map((e) => String(e ?? "")).filter(Boolean), o = [...(n.regionIds ?? []).filter((e) => !r.has(e)), ...a];
+		let t = pt(e), n = this.draft, r = new Set(gt().map((e) => e.id)), i = t.machine?.regionIds, a = (Array.isArray(i) ? i : [i]).map((e) => String(e ?? "")).filter(Boolean), o = [...(n.regionIds ?? []).filter((e) => !r.has(e)), ...a];
 		return this.draft = {
 			...n,
 			name: t.machine?.name || n.name,
@@ -2361,7 +2474,13 @@ var dt = class extends at {
 			image: t.machine?.image || "",
 			status: t.machine?.status === "offline" ? "offline" : "online",
 			regionIds: o,
-			access: { requireProximity: !!e.querySelector("[name='machine.requireProximity']")?.checked },
+			access: {
+				requireProximity: !!e.querySelector("[name='machine.requireProximity']")?.checked,
+				keycard: t.machine?.keycardTypeId === void 0 ? n.access.keycard : v({
+					typeId: t.machine.keycardTypeId,
+					minimumClearance: t.machine.keycardMinimumClearance
+				})
+			},
 			inventory: n.inventory.map((e) => {
 				let n = t.entries?.[e.id] ?? {};
 				return {
@@ -2424,7 +2543,7 @@ var dt = class extends at {
 				ui.notifications.warn(game.i18n.format("HOLOSUITEVENDING.Notifications.ProductLimit", { max: 6 }));
 				return;
 			}
-			let t = O.createEntry();
+			let t = k.createEntry();
 			this.draft.inventory.push(t), this.isDirty = !0, this.renderAtEntry(t.id);
 		}), t.find("[data-action='restore-archived']").on("click", (e) => {
 			if (this.syncDraftFromForm(e.currentTarget.closest("form")), this.draft.inventory.length >= 6 || !this.draft.overflowInventory?.length) return;
@@ -2469,7 +2588,7 @@ var dt = class extends at {
 					ui.notifications.warn(game.i18n.format("HOLOSUITEVENDING.Notifications.ProductLimit", { max: 6 }));
 					return;
 				}
-				let e = await ut(t.originalEvent);
+				let e = await _t(t.originalEvent);
 				if (!e) return;
 				this.draft.inventory.push(e), this.isDirty = !0, this.renderAtEntry(e.id);
 			} catch (t) {
@@ -2478,22 +2597,22 @@ var dt = class extends at {
 		}), this.restorePendingEditorScroll(t), this.restorePendingEntryScroll(t);
 	}
 	async save(e) {
-		this.syncDraftFromForm(e), this.draft = foundry.utils.deepClone(await O.upsertMachine(this.draft)), this.isDirty = !1;
+		this.syncDraftFromForm(e), this.draft = foundry.utils.deepClone(await k.upsertMachine(this.draft)), this.isDirty = !1;
 	}
-}, J = "executeScript", ft = /* @__PURE__ */ new Set(["holosuiteVending", `${e}.openMachine`]), Y = null, X = null, Z = !1;
-function pt() {
+}, J = "executeScript", yt = /* @__PURE__ */ new Set(["holosuiteVending", `${e}.openMachine`]), Y = null, X = null, Z = !1;
+function bt() {
 	return Array.from(canvas?.scene?.regions?.contents ?? canvas?.scene?.regions ?? []);
 }
-function mt(e, t) {
+function xt(e, t) {
 	return Array.from(e?.behaviors ?? []).find((e) => e?.type === J && String(e?.flags?.["holosuite-vending-machines"]?.machineId ?? "") === t) ?? null;
 }
-function ht(e) {
-	return Array.from(e?.behaviors ?? []).filter((e) => e?.flags?.["holosuite-vending-machines"]?.machineId || ft.has(e?.type));
+function St(e) {
+	return Array.from(e?.behaviors ?? []).filter((e) => e?.flags?.["holosuite-vending-machines"]?.machineId || yt.has(e?.type));
 }
-function gt(e) {
+function Ct(e) {
 	return `HoloSuite Vending Machines: ${e.name}`;
 }
-function _t(e) {
+function wt(e) {
 	return [
 		"const userId = event.user?.id;",
 		"if (!userId) return;",
@@ -2514,27 +2633,27 @@ function _t(e) {
 		"}"
 	].join("\n");
 }
-function vt(e) {
+function Tt(e) {
 	let t = game.scenes?.get?.(e.sceneId) ?? canvas?.scene;
 	return (t?.tokens?.get?.(e.tokenId) ?? Array.from(t?.tokens?.contents ?? t?.tokens ?? []).find((t) => t?.id === e.tokenId))?.actor ?? null;
 }
-function yt() {
+function Et() {
 	let e = game.users?.find?.((e) => e.active && e.isGM);
 	return !!(e && e.id === game.user?.id);
 }
-function bt(e, t) {
+function Dt(e, t) {
 	let n = Array.from(e?.system?.events ?? []).map(String);
 	return e?.name !== t.name || e?.disabled !== !1 || n.length !== 1 || n[0] !== "tokenEnter" || e?.system?.source !== t["system.source"] || String(e?.flags?.["holosuite-vending-machines"]?.machineId ?? "") !== t["flags.holosuite-vending-machines.machineId"];
 }
 function Q(e = 75) {
-	yt() && (Y !== null && window.clearTimeout(Y), Y = window.setTimeout(() => {
-		Y = null, Ct();
+	Et() && (Y !== null && window.clearTimeout(Y), Y = window.setTimeout(() => {
+		Y = null, At();
 	}, e));
 }
-function xt() {
+function Ot() {
 	game.socket?.on?.(t, async (e) => {
 		e?.action === "openVendingFromRegion" && (e.userId !== game.user?.id || game.user?.isGM || await game.holosuiteVending?.promptMachineAccess?.(String(e.machineId || ""), {
-			actor: vt(e),
+			actor: Tt(e),
 			context: {
 				source: "region-socket",
 				sceneId: e.sceneId,
@@ -2545,34 +2664,34 @@ function xt() {
 		}));
 	});
 }
-async function St() {
-	let t = O.getMachines(), n = /* @__PURE__ */ new Map();
+async function kt() {
+	let t = k.getMachines(), n = /* @__PURE__ */ new Map();
 	for (let e of t) for (let t of e.regionIds) {
 		let r = String(t), i = n.get(r) ?? [];
 		i.push(e), n.set(r, i);
 	}
-	for (let t of pt()) {
-		let r = String(t.id ?? ""), i = n.get(r) ?? [], a = new Set(i.map((e) => e.id)), o = ht(t).filter((e) => !a.has(String(e.flags?.["holosuite-vending-machines"]?.machineId ?? ""))).map((e) => e.id);
+	for (let t of bt()) {
+		let r = String(t.id ?? ""), i = n.get(r) ?? [], a = new Set(i.map((e) => e.id)), o = St(t).filter((e) => !a.has(String(e.flags?.["holosuite-vending-machines"]?.machineId ?? ""))).map((e) => e.id);
 		o.length && await t.deleteEmbeddedDocuments("RegionBehavior", o);
 		let s = [], c = [];
 		for (let n of i) {
-			let r = n.id, i = mt(t, r), a = {
-				name: gt(n),
+			let r = n.id, i = xt(t, r), a = {
+				name: Ct(n),
 				disabled: !1,
 				"system.events": ["tokenEnter"],
-				"system.source": _t(r),
+				"system.source": wt(r),
 				[`flags.${e}.machineId`]: r
 			};
-			i && bt(i, a) ? c.push({
+			i && Dt(i, a) ? c.push({
 				_id: i.id,
 				...a
 			}) : i || s.push({
-				name: gt(n),
+				name: Ct(n),
 				type: J,
 				disabled: !1,
 				system: {
 					events: ["tokenEnter"],
-					source: _t(r)
+					source: wt(r)
 				},
 				flags: { [e]: { machineId: r } }
 			});
@@ -2580,12 +2699,12 @@ async function St() {
 		c.length && await t.updateEmbeddedDocuments("RegionBehavior", c), s.length && await t.createEmbeddedDocuments("RegionBehavior", s);
 	}
 }
-async function Ct() {
-	if (!yt() || !canvas?.scene || !CONFIG.RegionBehavior?.dataModels?.[J]) return;
+async function At() {
+	if (!Et() || !canvas?.scene || !CONFIG.RegionBehavior?.dataModels?.[J]) return;
 	if (X) return Z = !0, X;
 	let e = (async () => {
 		do
-			Z = !1, await St();
+			Z = !1, await kt();
 		while (Z);
 	})();
 	X = e;
@@ -2595,27 +2714,27 @@ async function Ct() {
 		X === e && (X = null);
 	}
 }
-function wt() {
-	xt(), Q(250), Hooks.on("canvasReady", () => Q()), Hooks.on(`${e}.machinesChanged`, (e) => {
+function jt() {
+	Ot(), Q(250), Hooks.on("canvasReady", () => Q()), Hooks.on(`${e}.machinesChanged`, (e) => {
 		e?.regionStructureChanged !== !1 && Q();
 	}), Hooks.on("createRegion", () => Q()), Hooks.on("deleteRegion", () => Q());
 }
 //#endregion
 //#region src/api.ts
-function Tt(e) {
+function Mt(e) {
 	if (foundry?.utils?.escapeHTML) return foundry.utils.escapeHTML(String(e ?? ""));
 	let t = document.createElement("div");
 	return t.textContent = String(e ?? ""), t.innerHTML;
 }
-async function Et(e, t = {}) {
-	let n = O.getMachine(e);
+async function Nt(e, t = {}) {
+	let n = k.getMachine(e);
 	return n ? await Dialog.wait({
 		title: game.i18n.localize("HOLOSUITEVENDING.Region.PromptTitle"),
 		content: `
       <form class="holosuite-vending-region-prompt">
         <p class="holosuite-vending-kicker">${game.i18n.localize("HOLOSUITEVENDING.Region.Kicker")}</p>
         <h3>${game.i18n.localize("HOLOSUITEVENDING.Region.PromptQuestion")}</h3>
-        <strong>${Tt(n.name)}</strong>
+        <strong>${Mt(n.name)}</strong>
       </form>
     `,
 		buttons: {
@@ -2637,20 +2756,20 @@ async function Et(e, t = {}) {
 		classes: ["holosuite-vending-window", "holosuite-vending-region-dialog"]
 	}) ? game.holosuiteVending.openMachine(e, t.actor ?? null, t.context ?? {}) : null : (ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Notifications.NoMachine")), null);
 }
-function Dt() {
+function Pt() {
 	let t = {
-		promptMachineAccess: Et,
+		promptMachineAccess: Nt,
 		openManager() {
 			if (!game.user.isGM) return ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Notifications.GMOnly")), null;
-			let e = new dt();
+			let e = new vt();
 			return e.render(!0), e;
 		},
 		openSceneMachines() {
-			let e = new Ee();
+			let e = new je();
 			return e.render(!0), e;
 		},
 		openMachine(e, t = null, n = {}) {
-			if (!O.getMachine(e)) return ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Notifications.NoMachine")), null;
+			if (!k.getMachine(e)) return ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Notifications.NoMachine")), null;
 			let r = H.checkAccess({
 				machineId: e,
 				actor: t,
@@ -2664,19 +2783,22 @@ function Dt() {
 			return i.render(!0), i;
 		},
 		getMachines() {
-			return foundry.utils.deepClone(O.getMachines());
+			return foundry.utils.deepClone(k.getMachines());
+		},
+		usesKeycardType(e) {
+			return k.getMachines().some((t) => t.access.keycard?.typeId === e);
 		},
 		getLedger() {
-			return foundry.utils.deepClone(O.getLedger());
+			return foundry.utils.deepClone(k.getLedger());
 		},
 		restockMachine(e) {
-			return game.user.isGM ? O.restockMachine(e) : !1;
+			return game.user.isGM ? k.restockMachine(e) : !1;
 		},
 		exportMachines() {
-			return foundry.utils.deepClone(O.exportData());
+			return foundry.utils.deepClone(k.exportData());
 		},
 		async syncRegionLinks() {
-			return game.user.isGM ? (await Ct(), !0) : !1;
+			return game.user.isGM ? (await At(), !0) : !1;
 		}
 	};
 	game.holosuiteVending = t;
@@ -2685,27 +2807,28 @@ function Dt() {
 }
 //#endregion
 //#region src/main.ts
-var Ot = !1;
-function kt() {
+var Ft = !1;
+function It() {
 	let e = game.modules.get("holosuite-core");
 	return (e?.active ? e.api : null) ?? game.holosuite ?? globalThis.HoloSuiteCoreApi ?? null;
 }
 function $(t = !1) {
-	if (Ot && !t) return !0;
-	let n = kt();
+	if (Ft && !t) return !0;
+	let n = It();
 	if (!n?.registerApp) return !1;
 	let r = {
+		brandingInApp: !0,
 		id: e,
 		title: "Vending Machines",
 		icon: "fa-solid fa-store",
 		premium: !1,
-		playerVisible: O.getPlayerHoloSuiteAccess(),
+		playerVisible: k.getPlayerHoloSuiteAccess(),
 		description: "Create, stock, and link HoloSuite vending machines to Regions.",
 		open: () => game.user?.isGM ? game.holosuiteVending?.openManager?.() : game.holosuiteVending?.openSceneMachines?.()
 	};
-	return n.registerApp(r), Ot = !0, !0;
+	return n.registerApp(r), Ft = !0, !0;
 }
-function At() {
+function Lt() {
 	if ($()) return;
 	let e = 0, t = () => {
 		e += 1, !($() || e >= 20) && window.setTimeout(t, 250);
@@ -2713,16 +2836,16 @@ function At() {
 	Hooks.once("holosuite-core.apiReady", () => $()), window.setTimeout(t, 250);
 }
 Hooks.once("init", () => {
-	O.registerSettings(), game.settings.registerMenu(e, "machineManager", {
+	k.registerSettings(), game.settings.registerMenu(e, "machineManager", {
 		name: game.i18n.localize("HOLOSUITEVENDING.Settings.Manager.Name"),
 		label: game.i18n.localize("HOLOSUITEVENDING.Settings.Manager.Label"),
 		hint: "Create, configure, and link HoloSuite vending machines to scene Regions.",
 		icon: "fas fa-store",
-		type: dt,
+		type: vt,
 		restricted: !0
 	});
 }), Hooks.once("ready", () => {
-	Dt(), At(), Hooks.on(`${e}.playerHoloSuiteAccessChanged`, () => $(!0)), H.registerSocket(), H.resumePendingDispenses(), wt(), Hooks.on(`${e}.machinesChanged`, (e) => {
+	Pt(), Lt(), Hooks.on(`${e}.playerHoloSuiteAccessChanged`, () => $(!0)), H.registerSocket(), H.resumePendingDispenses(), jt(), Hooks.on(`${e}.machinesChanged`, (e) => {
 		let t = e?.changedMachineIds;
 		Array.isArray(t) ? G.refreshMachines(t) : G.refreshAll();
 	}), Hooks.on(`${e}.currencyChanged`, () => G.refreshAll()), Hooks.on(`${e}.purchaseResult`, (e) => G.handlePurchaseResult(e)), Hooks.on(`${e}.collectionResult`, (e) => G.handleCollectionResult(e)), Hooks.on("updateUser", () => H.resumePendingDispenses()), console.log(`${e} | Ready`);

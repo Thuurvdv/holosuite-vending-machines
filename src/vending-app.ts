@@ -554,6 +554,7 @@ export class VendingApp extends BaseApplication {
     });
 
     html.find("[data-action='checkout']").on("click", async () => {
+      if (this.checkoutPending) return;
       if (!this.actor) {
         ui.notifications.warn(game.i18n.localize("HOLOSUITEVENDING.Notifications.NoActor"));
         return;
@@ -568,26 +569,36 @@ export class VendingApp extends BaseApplication {
       const dispenseImage = itemCount > 1
         ? "icons/svg/item-bag.svg"
         : this.machine?.inventory?.find((entry) => entry.id === lines[0].entryId)?.image ?? "";
+      const needsKeycard = !!this.machine?.access.keycard && !game.user.isGM;
+      this.checkoutPending = true;
       const confirmed = await Dialog.confirm({
         title: game.i18n.localize("HOLOSUITEVENDING.Cart.Checkout"),
         content: `<p>${game.i18n.format("HOLOSUITEVENDING.Cart.Confirm", {
           count: itemCount,
           total: formatCurrencyAmount(checkoutTotal),
           currency: PurchaseService.getCurrencyProfile(this.actor).label
-        })}</p>`
-      });
-      if (!confirmed) return;
+        })}</p>${needsKeycard ? `<p>${game.i18n.localize("HOLOSUITEVENDING.Keycard.CheckoutPrompt")}</p>` : ""}`
+      }).finally(() => { this.checkoutPending = false; });
+      if (this.isClosing) return;
+      if (!confirmed) {
+        this.render(false);
+        return;
+      }
       this.checkoutPending = true;
-      this.lastDispense = { state: "authorizing", message: "PROCESSING PAYMENT" };
-      this.render(false);
-      this.playAudio("purchase");
+      if (!needsKeycard) {
+        this.lastDispense = { state: "authorizing", message: "PROCESSING PAYMENT" };
+        this.render(false);
+        this.playAudio("purchase");
+      }
       const purchase = await PurchaseService.requestPurchase({
         machineId: this.machineId,
         lines,
         actor: this.actor,
         context: this.context
       });
+      if (this.isClosing) return;
       if (purchase) {
+        if (needsKeycard) this.playAudio("purchase");
         if (purchase.pending) {
           this.clearDispenseTimers();
           this.pendingRequestId = purchase.requestId;
@@ -606,6 +617,10 @@ export class VendingApp extends BaseApplication {
             purchase.result?.reservation?.requestId || purchase.requestId
           );
         }
+      } else if (purchase === null) {
+        this.checkoutPending = false;
+        this.lastDispense = null;
+        this.render(false);
       } else {
         this.showDispenseFailure("AUTHORIZATION FAILED: CART PRESERVED");
       }

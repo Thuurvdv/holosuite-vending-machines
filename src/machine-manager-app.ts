@@ -3,6 +3,7 @@ import { MachineStore } from "./machine-store.js";
 import { getApplicationBase, getSettingsMenuApplicationBase } from "./application-base.js";
 import { VendingApp } from "./vending-app.js";
 import { formatCurrencyAmount } from "./vending-domain.mjs";
+import { getAccessTypes, normalizeKeycardAccess } from "./keycard-access.js";
 
 const BaseApplication = getApplicationBase();
 const SettingsMenuApplication = getSettingsMenuApplicationBase();
@@ -315,6 +316,7 @@ export class MachineEditApp extends BaseApplication {
   async getData() {
     const machine = this.draft;
     const regionOptions = getSceneRegionOptions(machine?.regionIds ?? []);
+    const keycardTypes = getAccessTypes(machine.access.keycard?.typeId);
     return {
       machine,
       entries: machine.inventory.map((entry, index) => ({
@@ -335,6 +337,7 @@ export class MachineEditApp extends BaseApplication {
       })),
       machineOffline: machine?.status === "offline",
       regionOptions,
+      keycardTypes,
       hasSceneRegions: regionOptions.length > 0,
       sceneName: canvas?.scene?.name ?? "Current Scene",
       currencyName: MachineStore.getCurrencyName()
@@ -431,7 +434,10 @@ export class MachineEditApp extends BaseApplication {
       status: formData.machine?.status === "offline" ? "offline" : "online",
       regionIds,
       access: {
-        requireProximity: Boolean(form.querySelector("[name='machine.requireProximity']")?.checked)
+        requireProximity: Boolean(form.querySelector("[name='machine.requireProximity']")?.checked),
+        keycard: formData.machine?.keycardTypeId === undefined ? source.access.keycard : normalizeKeycardAccess({
+          typeId: formData.machine.keycardTypeId, minimumClearance: formData.machine.keycardMinimumClearance
+        })
       },
       inventory: source.inventory.map((entry) => {
         const updates = formData.entries?.[entry.id] ?? {};

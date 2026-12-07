@@ -1,4 +1,4 @@
-<section class="hsv-machine hsv-machine-style-{{machineStyleId}}" data-machine-style="{{machineStyleBaseId}}" data-machine-style-variant="{{machineStyleId}}" data-machine-state="{{machineState}}" data-retrieval-state="{{retrievalState}}" aria-busy="{{checkoutPending}}">
+<section data-holosuite-branding="holosuite-vending-machines" class="hsv-machine hsv-machine-style-{{machineStyleId}}" data-machine-style="{{machineStyleBaseId}}" data-machine-style-variant="{{machineStyleId}}" data-machine-state="{{machineState}}" data-retrieval-state="{{retrievalState}}" aria-busy="{{checkoutPending}}">
   <div class="hsv-machine-chassis">
     <div class="hsv-machine-service-rail hsv-machine-service-rail-left" aria-hidden="true"><i></i><i></i><i></i><span></span></div>
     <div class="hsv-machine-service-rail hsv-machine-service-rail-right" aria-hidden="true"></div>
@@ -13,7 +13,7 @@
         <div class="hsv-brand-mark"><img src="{{machineDisplayImage}}" alt="" /></div>
         <div>
           <span class="hsv-eyebrow">{{manufacturerName}}</span>
-          <strong>{{localize "HOLOSUITEVENDING.Player.Vendor"}}</strong>
+          <strong><span data-holosuite-brand-icon></span><span data-holosuite-brand-name>{{localize "HOLOSUITEVENDING.Player.Vendor"}}</span></strong>
           <b>{{unitNumber}}</b>
           <em>{{localize "HOLOSUITEVENDING.Player.BrandTagline"}}</em>
           <small class="hsv-brand-decal">{{localize "HOLOSUITEVENDING.Player.RetailUnit"}}</small>

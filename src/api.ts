@@ -82,6 +82,10 @@ export function registerApi() {
       return foundry.utils.deepClone(MachineStore.getMachines());
     },
 
+    usesKeycardType(typeId: string) {
+      return MachineStore.getMachines().some(machine => machine.access.keycard?.typeId === typeId);
+    },
+
     getLedger() {
       return foundry.utils.deepClone(MachineStore.getLedger());
     },
